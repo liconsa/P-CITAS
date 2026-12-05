@@ -3,32 +3,38 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } 
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { EstadisticasComponent } from '../estadisticas/estadisticas.component';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, EstadisticasComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
 })
 export class DashboardComponent implements OnInit {
-  pestanaActiva: 'jornadas' | 'usuarios' = 'jornadas';
+  pestanaActiva: 'jornadas' | 'usuarios' | 'estadisticas' = 'jornadas';
 
   // Médicos y Jornadas
   medicos: any[] = [];
-  jornadas: any[] = [];
+  jornadasOriginales: any[] = [];
   cargandoJornadas: boolean = false;
-  filtroMedicoId: string = '';
-  filtroFecha: string = '';
+  filtroEspecialidad: string = '';
 
-  // Formulario de Postulación de Jornadas (Batch)
+  // Paginación
+  paginaActual: number = 1;
+  itemsPorPagina: number = 6;
+
+  // Calendario Administrativo por Médico
+  nombresMeses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+  // Formulario de Postulación de Jornadas (Bloques fijos de 1 hora)
   jornadaForm: FormGroup;
   horasDisponibles: string[] = [
     '08:00', '09:00', '10:00', '11:00', '12:00',
     '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'
   ];
   horasSeleccionadas: string[] = [];
-  horaPersonalizada: string = '';
 
   // Usuarios
   usuarios: any[] = [];
@@ -47,7 +53,6 @@ export class DashboardComponent implements OnInit {
     private fb: FormBuilder,
     private cdr: ChangeDetectorRef
   ) {
-    // Formulario para crear usuario
     this.usuarioForm = this.fb.group({
       nombre: ['', [Validators.required, Validators.minLength(3)]],
       correo: ['', [Validators.required, Validators.email]],
@@ -56,59 +61,169 @@ export class DashboardComponent implements OnInit {
       especialidad: ['Medicina General']
     });
 
-    // Formulario para asignar jornada / postulación
     this.jornadaForm = this.fb.group({
       medico_id: ['', Validators.required],
-      fecha: ['', Validators.required],
-      duracion_minutos: [60, [Validators.required, Validators.min(15), Validators.max(120)]]
+      fecha: ['', Validators.required]
     });
   }
 
   ngOnInit() {
     this.cargarMedicos();
-    this.cargarJornadas();
+    this.cargarJornadasAdmin();
     this.cargarUsuarios();
   }
 
-  cambiarPestana(pestana: 'jornadas' | 'usuarios') {
+  cambiarPestana(pestana: 'jornadas' | 'usuarios' | 'estadisticas') {
     this.pestanaActiva = pestana;
     this.limpiarMensajes();
   }
 
   // ==========================================
-  // GESTIÓN DE MÉDICOS Y JORNADAS (POSTULACIONES)
+  // GESTIÓN DE MÉDICOS Y JORNADAS EN TARJETAS
   // ==========================================
 
   cargarMedicos() {
     this.api.get<any[]>('admin/medicos').subscribe({
       next: (data) => {
-        this.medicos = data;
+        this.medicos = data || [];
         this.cdr.detectChanges();
       },
       error: (err) => console.error('Error al cargar médicos:', err)
     });
   }
 
-  cargarJornadas() {
+  cargarJornadasAdmin() {
     this.cargandoJornadas = true;
-    let endpoint = 'admin/jornadas';
-    const params: string[] = [];
-    if (this.filtroMedicoId) params.push(`medico_id=${this.filtroMedicoId}`);
-    if (this.filtroFecha) params.push(`fecha=${this.filtroFecha}`);
-    if (params.length > 0) endpoint += `?${params.join('&')}`;
-
-    this.api.get<any[]>(endpoint).subscribe({
+    this.api.get<any[]>('admin/jornadas').subscribe({
       next: (data) => {
-        this.jornadas = data;
+        this.jornadasOriginales = data || [];
         this.cargandoJornadas = false;
         this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('Error al cargar jornadas:', err);
+        this.jornadasOriginales = [];
         this.cargandoJornadas = false;
         this.cdr.detectChanges();
       }
     });
+  }
+
+  get especialidadesDisponibles(): string[] {
+    const setEsp = new Set<string>();
+    this.medicos.forEach(m => {
+      if (m.especialidad) {
+        setEsp.add(m.especialidad.trim());
+      }
+    });
+    return Array.from(setEsp).sort();
+  }
+
+  get medicosFiltrados(): any[] {
+    let lista = this.medicos;
+    if (this.filtroEspecialidad) {
+      lista = lista.filter(m =>
+        m.especialidad &&
+        m.especialidad.trim().toLowerCase() === this.filtroEspecialidad.trim().toLowerCase()
+      );
+    }
+
+    return lista.map(doc => {
+      if (!doc.mesActual) doc.mesActual = new Date();
+      if (!doc.diaSeleccionado) doc.diaSeleccionado = null;
+
+      const jornadasDoc = this.jornadasOriginales.filter(j => j.medico_id === doc.id);
+      doc.diasCalendario = this.generarDiasCalendarioMedico(doc.mesActual, jornadasDoc);
+
+      if (doc.diaSeleccionado) {
+        doc.jornadasDelDia = jornadasDoc.filter(j => {
+          const d = new Date(j.fecha_hora);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          return iso === doc.diaSeleccionado.fechaIso;
+        });
+      }
+
+      return doc;
+    });
+  }
+
+  get medicosPaginados(): any[] {
+    const inicio = (this.paginaActual - 1) * this.itemsPorPagina;
+    return this.medicosFiltrados.slice(inicio, inicio + this.itemsPorPagina);
+  }
+
+  get totalPaginas(): number {
+    return Math.ceil(this.medicosFiltrados.length / this.itemsPorPagina) || 1;
+  }
+
+  get paginasArray(): number[] {
+    return Array.from({ length: this.totalPaginas }, (_, i) => i + 1);
+  }
+
+  cambiarPagina(pag: number) {
+    if (pag >= 1 && pag <= this.totalPaginas) {
+      this.paginaActual = pag;
+      this.cdr.detectChanges();
+    }
+  }
+
+  generarDiasCalendarioMedico(mesFecha: Date, jornadasDoc: any[]): any[] {
+    const year = mesFecha.getFullYear();
+    const month = mesFecha.getMonth();
+    const primerDia = new Date(year, month, 1).getDay();
+    const diasEnMes = new Date(year, month + 1, 0).getDate();
+
+    const dias = [];
+    for (let i = 0; i < primerDia; i++) {
+      dias.push(null);
+    }
+
+    const mapaJornadas: { [iso: string]: { total: number, disponibles: number } } = {};
+    jornadasDoc.forEach(j => {
+      const d = new Date(j.fecha_hora);
+      if (d.getFullYear() === year && d.getMonth() === month) {
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (!mapaJornadas[iso]) mapaJornadas[iso] = { total: 0, disponibles: 0 };
+        mapaJornadas[iso].total++;
+        if (j.estado === 'DISPONIBLE') mapaJornadas[iso].disponibles++;
+      }
+    });
+
+    for (let i = 1; i <= diasEnMes; i++) {
+      const fechaIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+      const info = mapaJornadas[fechaIso];
+
+      let estado = 'inactivo';
+      if (info && info.total > 0) {
+        if (info.disponibles === info.total) {
+          estado = 'disponible';
+        } else if (info.disponibles > 0) {
+          estado = 'parcial';
+        } else {
+          estado = 'lleno';
+        }
+      }
+
+      dias.push({
+        dia: i,
+        fechaIso: fechaIso,
+        estado: estado
+      });
+    }
+
+    return dias;
+  }
+
+  cambiarMesMedico(doc: any, dir: number): void {
+    doc.mesActual = new Date(doc.mesActual.getFullYear(), doc.mesActual.getMonth() + dir, 1);
+    doc.diaSeleccionado = null;
+    this.cdr.detectChanges();
+  }
+
+  seleccionarDiaMedico(doc: any, d: any): void {
+    if (!d || d.estado === 'inactivo') return;
+    doc.diaSeleccionado = (doc.diaSeleccionado?.fechaIso === d.fechaIso) ? null : d;
+    this.cdr.detectChanges();
   }
 
   toggleHora(hora: string) {
@@ -133,29 +248,11 @@ export class DashboardComponent implements OnInit {
     this.horasSeleccionadas = [];
   }
 
-  agregarHoraPersonalizada() {
-    if (!this.horaPersonalizada) return;
-    if (!this.horasDisponibles.includes(this.horaPersonalizada)) {
-      this.horasDisponibles.push(this.horaPersonalizada);
-      this.horasDisponibles.sort();
-    }
-    if (!this.horasSeleccionadas.includes(this.horaPersonalizada)) {
-      this.horasSeleccionadas.push(this.horaPersonalizada);
-      this.horasSeleccionadas.sort();
-    }
-    this.horaPersonalizada = '';
-  }
-
   crearJornadas() {
     this.limpiarMensajes();
 
-    if (this.jornadaForm.invalid) {
-      this.mensajeError = 'Por favor completa todos los campos del formulario de postulación.';
-      return;
-    }
-
-    if (this.horasSeleccionadas.length === 0) {
-      this.mensajeError = 'Debes seleccionar al menos un horario para la jornada.';
+    if (this.jornadaForm.invalid || this.horasSeleccionadas.length === 0) {
+      this.mensajeError = 'Por favor completa los campos y selecciona al menos un horario.';
       return;
     }
 
@@ -163,36 +260,31 @@ export class DashboardComponent implements OnInit {
       medico_id: Number(this.jornadaForm.value.medico_id),
       fecha: this.jornadaForm.value.fecha,
       horas: this.horasSeleccionadas,
-      duracion_minutos: Number(this.jornadaForm.value.duracion_minutos)
+      duracion_minutos: 60 // Estricto: exactamente 1 hora por cita
     };
 
     this.api.post<any[]>('admin/jornadas/batch', payload).subscribe({
-      next: (creadas: any[]) => {
-        const medicoSeleccionado = this.medicos.find(m => m.id === payload.medico_id);
-        const nombreDoc = medicoSeleccionado ? medicoSeleccionado.nombre : 'médico';
-        this.mensajeExito = `¡Se publicaron exitosamente ${creadas.length} horarios de jornada para el ${nombreDoc} en la fecha ${payload.fecha}!`;
+      next: (creadas) => {
+        this.mensajeExito = `¡Se publicaron exitosamente ${creadas.length} horarios de jornada (1 hora c/u)!`;
         this.horasSeleccionadas = [];
-        this.cargarJornadas();
+        this.cargarJornadasAdmin();
       },
       error: (err) => {
-        console.error('Error al crear jornadas:', err);
         this.mensajeError = err.error?.detail || 'Error al asignar las jornadas laborales.';
       }
     });
   }
 
-  eliminarJornada(jornada: any) {
-    if (!confirm(`¿Eliminar la jornada de ${jornada.medico_nombre || 'médico'} a las ${this.formatearHora(jornada.fecha_hora)}?`)) {
-      return;
-    }
+  eliminarJornadaAdmin(jornadaId: number): void {
+    if (!confirm('¿Deseas eliminar este turno disponible?')) return;
 
-    this.api.delete(`admin/jornadas/${jornada.id}`).subscribe({
+    this.api.delete(`admin/jornadas/${jornadaId}`).subscribe({
       next: () => {
         this.mensajeExito = 'Jornada eliminada correctamente.';
-        this.cargarJornadas();
+        this.cargarJornadasAdmin();
       },
-      error: (err) => {
-        this.mensajeError = err.error?.detail || 'No se pudo eliminar la jornada.';
+      error: () => {
+        this.mensajeError = 'No se pudo eliminar la jornada.';
       }
     });
   }
@@ -205,12 +297,11 @@ export class DashboardComponent implements OnInit {
     this.cargandoUsuarios = true;
     this.api.get<any[]>('admin/usuarios').subscribe({
       next: (data) => {
-        this.usuarios = data;
+        this.usuarios = data || [];
         this.cargandoUsuarios = false;
         this.cdr.detectChanges();
       },
-      error: (err) => {
-        console.error('Error al cargar usuarios:', err);
+      error: () => {
         this.cargandoUsuarios = false;
         this.cdr.detectChanges();
       }
@@ -219,45 +310,33 @@ export class DashboardComponent implements OnInit {
 
   crearUsuario() {
     this.limpiarMensajes();
-
-    if (this.usuarioForm.invalid) {
-      this.mensajeError = 'Por favor completa correctamente los datos del usuario.';
-      return;
-    }
+    if (this.usuarioForm.invalid) return;
 
     const formValue = this.usuarioForm.value;
-    const rol = formValue.rol;
-
-    this.api.post<any>(`admin/usuarios?rol=${rol}`, formValue).subscribe({
-      next: (nuevo: any) => {
-        this.mensajeExito = `Usuario ${nuevo.nombre} (${rol}) creado exitosamente.`;
-        this.usuarioForm.reset({
-          rol: 'medico',
-          especialidad: 'Medicina General'
-        });
+    this.api.post<any>(`admin/usuarios?rol=${formValue.rol}`, formValue).subscribe({
+      next: (nuevo) => {
+        this.mensajeExito = `Usuario ${nuevo.nombre} creado con éxito.`;
+        this.usuarioForm.reset({ rol: 'medico', especialidad: 'Medicina General' });
         this.cargarUsuarios();
         this.cargarMedicos();
       },
       error: (err) => {
-        console.error('Error al crear usuario:', err);
-        this.mensajeError = err.error?.detail || 'Error al registrar el usuario en el sistema.';
+        this.mensajeError = err.error?.detail || 'Error al registrar el usuario.';
       }
     });
   }
 
   eliminarUsuario(u: any) {
-    if (!confirm(`¿Estás seguro de eliminar al usuario ${u.nombre} (${u.rol})?`)) {
-      return;
-    }
+    if (!confirm(`¿Eliminar al usuario ${u.nombre}?`)) return;
 
     this.api.delete(`admin/usuarios/${u.id}`).subscribe({
       next: () => {
-        this.mensajeExito = `Usuario ${u.nombre} eliminado del sistema.`;
+        this.mensajeExito = `Usuario ${u.nombre} eliminado.`;
         this.cargarUsuarios();
         this.cargarMedicos();
       },
       error: (err) => {
-        this.mensajeError = err.error?.detail || 'No se pudo eliminar el usuario.';
+        this.mensajeError = err.error?.detail || 'No se pudo eliminar.';
       }
     });
   }
@@ -267,14 +346,13 @@ export class DashboardComponent implements OnInit {
       const coincideRol = this.filtroRol === 'todos' || u.rol.toLowerCase() === this.filtroRol.toLowerCase();
       const coincideTexto = !this.filtroBusquedaUsuario ||
         u.nombre.toLowerCase().includes(this.filtroBusquedaUsuario.toLowerCase()) ||
-        u.correo.toLowerCase().includes(this.filtroBusquedaUsuario.toLowerCase()) ||
-        (u.especialidad && u.especialidad.toLowerCase().includes(this.filtroBusquedaUsuario.toLowerCase()));
+        u.correo.toLowerCase().includes(this.filtroBusquedaUsuario.toLowerCase());
       return coincideRol && coincideTexto;
     });
   }
 
   // ==========================================
-  // ESTADÍSTICAS RÁPIDAS
+  // MÉTRICAS Y UTILIDADES
   // ==========================================
 
   get totalMedicos(): number {
@@ -286,34 +364,16 @@ export class DashboardComponent implements OnInit {
   }
 
   get totalJornadasDisponibles(): number {
-    return this.jornadas.filter(j => j.estado === 'DISPONIBLE').length;
+    return this.jornadasOriginales.filter(j => j.estado === 'DISPONIBLE').length;
   }
 
   get totalJornadasOcupadas(): number {
-    return this.jornadas.filter(j => j.estado === 'PENDIENTE' || j.estado === 'PAGADO').length;
-  }
-
-  // ==========================================
-  // UTILIDADES
-  // ==========================================
-
-  formatearFechaHora(fechaStr: string): string {
-    if (!fechaStr) return '';
-    const fecha = new Date(fechaStr);
-    return fecha.toLocaleString('es-MX', {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return this.jornadasOriginales.filter(j => j.estado === 'PENDIENTE' || j.estado === 'PAGADO').length;
   }
 
   formatearHora(fechaStr: string): string {
     if (!fechaStr) return '';
-    const fecha = new Date(fechaStr);
-    return fecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    return new Date(fechaStr).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
   }
 
   limpiarMensajes() {

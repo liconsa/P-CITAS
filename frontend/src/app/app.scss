@@ -1,131 +1,333 @@
-// Paleta de colores
-$primary: #0277bd;
-$bg-light: #e3f2fd;
-$bg-darker: #b3e5fc;
-$white: #ffffff;
-$text-main: #333333;
-$text-muted: #777777;
-$danger: #d32f2f;
-$radius: 8px;
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f1f5f9;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
 
-/* --- BARRA DE NAVEGACIÓN SUPERIOR --- */
-header {
-  background-color: $white;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-  position: fixed;
+/* ================= NAVBAR ================= */
+.main-header {
+  position: sticky;
   top: 0;
-  left: 0;
-  width: 100%;
   z-index: 1000;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  transition: transform 0.3s ease-in-out;
+  background: linear-gradient(135deg, #051329 0%, #0a2540 55%, #0f3d68 100%);
+  box-shadow: 0 4px 20px rgba(4, 11, 22, 0.28);
+  border-bottom: 2px solid #0284c7;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
-  // Clase dinámica para ocultar la barra al hacer scroll (si la activas en tu TS)
-  &.hidden {
+  &.navbar-hidden {
     transform: translateY(-100%);
   }
 }
 
-nav {
+.navbar {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 0.65rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.logo-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  color: #ffffff;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    opacity: 0.94;
+  }
+}
+
+.logo-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28));
+}
+
+.logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+
+  .brand-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #ffffff;
+  }
+
+  .brand-sub {
+    font-size: 0.72rem;
+    color: #7dd3fc;
+    font-weight: 500;
+  }
+}
+
+.role-badge {
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+
+  &.role-admin {
+    background: rgba(250, 204, 21, 0.16);
+    color: #fef08a;
+    border-color: rgba(250, 204, 21, 0.45);
+  }
+
+  &.role-doctor {
+    background: rgba(52, 211, 153, 0.16);
+    color: #a7f3d0;
+    border-color: rgba(52, 211, 153, 0.45);
+  }
+
+  &.role-reception {
+    background: rgba(192, 132, 252, 0.18);
+    color: #e9d5ff;
+    border-color: rgba(192, 132, 252, 0.45);
+  }
+
+  &.role-patient {
+    background: rgba(56, 189, 248, 0.18);
+    color: #e0f2fe;
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+}
+
+/* Enlaces limpios sin caja de fondo + línea animada al pasar el puntero */
+.nav-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+
+  li a {
+    position: relative;
+    display: inline-block;
+    padding: 0.45rem 0.65rem;
+    background: transparent;
+    color: #e2e8f0;
+    text-decoration: none;
+    font-size: 0.94rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    transition: color 0.25s ease, transform 0.25s ease, text-shadow 0.25s ease;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 2.5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+      transform: scaleX(0);
+      transform-origin: center;
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    &:hover {
+      color: #ffffff;
+      transform: translateY(-2px);
+      text-shadow: 0 0 12px rgba(125, 211, 252, 0.55);
+
+      &::after {
+        transform: scaleX(1);
+      }
+    }
+
+    &.active {
+      color: #38bdf8;
+      font-weight: 700;
+
+      &::after {
+        transform: scaleX(1);
+      }
+    }
+  }
+}
+
+.nav-action {
+  margin-left: 0.35rem;
+}
+
+/* Botón Cerrar Sesión: solo ícono rojo sobre el fondo del navbar */
+.logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #f87171;
+  padding: 0.45rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+
+  svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .exit-arrow {
+    transition: transform 0.25s ease;
+  }
+
+  &:hover {
+    color: #ef4444;
+    transform: translateY(-2px) scale(1.14);
+    filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.65));
+
+    .exit-arrow {
+      transform: translateX(2.5px);
+    }
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+/* ================= MAIN ================= */
+.main-content {
+  flex: 1;
+  width: 100%;
+}
+
+/* ================= FOOTER AZUL MARINO CASI NEGRO ================= */
+.main-footer {
+  background: linear-gradient(180deg, #050d1c 0%, #02060d 100%);
+  color: #cbd5e1;
+  margin-top: 3rem;
+  border-top: 3px solid #0284c7;
+  box-shadow: 0 -6px 24px rgba(2, 6, 13, 0.25);
+}
+
+.footer-grid {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 2.25rem 1.5rem 1.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 2.25rem;
+}
+
+.footer-col h4 {
+  color: #f8fafc;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin: 0 0 0.85rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+
+  .footer-he-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(125, 211, 252, 0.4);
+    flex-shrink: 0;
+  }
+
+  strong {
+    display: block;
+    color: #ffffff;
+    font-size: 1.05rem;
+    line-height: 1.2;
+  }
+
+  .footer-tagline {
+    display: block;
+    font-size: 0.74rem;
+    color: #38bdf8;
+    font-weight: 500;
+  }
+}
+
+.footer-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+
+.footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+  color: #94a3b8;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.footer-bottom {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 1.4rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 1rem 2rem;
-
-  .logo {
-    h1 {
-      color: $primary;
-      font-size: 1.6rem;
-      font-weight: 800;
-      margin: 0;
-      letter-spacing: 0.5px;
-    }
-  }
-
-  .nav-links {
-    list-style: none; // Quita los puntos negros de la lista
-    display: flex;
-    align-items: center;
-    gap: 1.2rem;
-    margin: 0;
-    padding: 0;
-
-    li {
-      a {
-        text-decoration: none;
-        color: $text-muted;
-        font-weight: 600;
-        font-size: 0.95rem;
-        padding: 0.6rem 1rem;
-        border-radius: $radius;
-        transition: all 0.2s ease-in-out;
-
-        &:hover, &.active {
-          color: $primary;
-          background-color: rgba($primary, 0.08);
-        }
-      }
-    }
-
-    /* Botón de cerrar sesión */
-    .logout-btn {
-      background-color: transparent;
-      color: $danger;
-      border: 1.5px solid rgba($danger, 0.5);
-      padding: 0.5rem 1.2rem;
-      border-radius: $radius;
-      font-weight: 600;
-      font-size: 0.95rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      margin-left: 1rem;
-
-      &:hover {
-        background-color: $danger;
-        color: $white;
-        border-color: $danger;
-        box-shadow: 0 4px 10px rgba($danger, 0.2);
-      }
-    }
-  }
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: #64748b;
 }
 
-/* --- CONTENEDOR PRINCIPAL DE TODAS LAS VISTAS --- */
-main {
-  // Fondo azul suave que abarca toda la pantalla
-  background: linear-gradient(135deg, $bg-light 0%, $bg-darker 100%);
-  min-height: 100vh;
+.footer-home-link {
+  color: #38bdf8;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.2s ease;
 
-  // Padding top de 90px para que el contenido no quede escondido detrás del header fijo
-  padding: 90px 2rem 2rem 2rem;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  box-sizing: border-box;
-}
-
-/* --- DISEÑO RESPONSIVO PARA CELULARES --- */
-@media (max-width: 768px) {
-  nav {
-    flex-direction: column;
-    gap: 1rem;
-    padding: 1rem;
-
-    .nav-links {
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.5rem;
-
-      .logout-btn {
-        margin-left: 0;
-        margin-top: 0.5rem;
-      }
-    }
-  }
-
-  main {
-    padding-top: 140px; // Más espacio en móviles porque el menú es más alto
-    padding-left: 1rem;
-    padding-right: 1rem;
+  &:hover {
+    color: #7dd3fc;
+    text-decoration: underline;
   }
 }

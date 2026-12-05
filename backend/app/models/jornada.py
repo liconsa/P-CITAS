@@ -1,23 +1,27 @@
-from sqlalchemy import Column, Integer, DateTime, ForeignKey, String, Date, Time
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+
 
 class Jornada(Base):
     __tablename__ = "jornadas"
 
     id = Column(Integer, primary_key=True, index=True)
-    medico_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    fecha_hora = Column(DateTime, nullable=False, index=True)
+    medico_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    fecha_hora = Column(DateTime, nullable=False)
     duracion_minutos = Column(Integer, default=60, nullable=False)
-    # Estados: DISPONIBLE, PENDIENTE, PAGADO, BLOQUEADO
-    estado = Column(String, default="DISPONIBLE", nullable=False)
+    estado = Column(String(30), default="DISPONIBLE", nullable=False)
     asignado_por_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
-    # Relaciones ORM
-    medico = relationship("User", foreign_keys=[medico_id])
-    asignado_por = relationship("User", foreign_keys=[asignado_por_id])
     cita = relationship("Appointment", back_populates="jornada", uselist=False)
 
-    @property
-    def medico_nombre(self):
-        return self.medico.nombre if self.medico else None
+
+class PlantillaHorario(Base):
+    __tablename__ = "plantilla_horarios"
+
+    id = Column(Integer, primary_key=True, index=True)
+    medico_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    dia_semana = Column(Integer, nullable=False)  # 0=Lunes, 1=Martes, 2=Miércoles, 3=Jueves, 4=Viernes
+    hora = Column(String(5), nullable=False)      # Ej. "08:00" .. "18:00"
+    duracion_minutos = Column(Integer, default=60, nullable=False)
+    activo = Column(Boolean, default=True, nullable=False)

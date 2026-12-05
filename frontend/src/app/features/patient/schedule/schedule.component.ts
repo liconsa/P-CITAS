@@ -19,9 +19,10 @@ export class ScheduleComponent implements OnInit {
 
   // Datos Reales de la Base de Datos
   doctores: any[] = [];
+  especialidades: string[] = [];
+  doctoresFiltrados: any[] = [];
   horasDisponibles: string[] = [];
 
-  // Conteo de citas ocupadas por día (ej. { 5: 2, 12: 6 })
   conteoDias: { [key: number]: number } = {};
   MAX_CITAS_DIA: number = 6;
   cargandoDoctores: boolean = false;
@@ -39,6 +40,7 @@ export class ScheduleComponent implements OnInit {
     private cdr: ChangeDetectorRef
   ) {
     this.citaForm = this.fb.group({
+      especialidad: ['', Validators.required],
       medico_id: ['', Validators.required],
       fecha_hora: ['', Validators.required]
     });
@@ -53,7 +55,10 @@ export class ScheduleComponent implements OnInit {
     this.cargandoDoctores = true;
     this.api.get('patient/doctors').subscribe({
       next: (data: any) => {
-        this.doctores = data;
+        this.doctores = data || [];
+        // Extraer especialidades únicas sin duplicados
+        const setEsp = new Set(this.doctores.map(d => d.especialidad).filter(Boolean));
+        this.especialidades = Array.from(setEsp);
         this.cargandoDoctores = false;
         this.cdr.detectChanges();
       },
@@ -65,7 +70,22 @@ export class ScheduleComponent implements OnInit {
     });
   }
 
+  onEspecialidadSeleccionada() {
+    const especialidadElegida = this.citaForm.get('especialidad')?.value;
+    // Filtrar los médicos que pertenecen a la especialidad seleccionada
+    this.doctoresFiltrados = this.doctores.filter(d => d.especialidad === especialidadElegida);
+
+    // Limpiar selección de médico y fecha previa
+    this.citaForm.patchValue({ medico_id: '', fecha_hora: '' });
+    this.panelDerecho = 'vacio';
+    this.diaSeleccionado = null;
+    this.horaSeleccionada = '';
+  }
+
   onDoctorSeleccionado() {
+    const doctorId = this.citaForm.get('medico_id')?.value;
+    if (!doctorId) return;
+
     this.panelDerecho = 'calendario';
     this.diaSeleccionado = null;
     this.horaSeleccionada = '';
@@ -106,11 +126,9 @@ export class ScheduleComponent implements OnInit {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
 
-    // Regla de negocio: mínimo 48 horas de anticipación
     const limite48h = new Date(hoy);
     limite48h.setDate(hoy.getDate() + 2);
 
-    // Regla de negocio: máximo 3 meses (90 días) de anticipación
     const limite3Meses = new Date(hoy);
     limite3Meses.setDate(hoy.getDate() + 90);
 
@@ -122,22 +140,22 @@ export class ScheduleComponent implements OnInit {
       const excede3Meses = fechaActual > limite3Meses;
       const esFinDeSemana = fechaActual.getDay() === 0 || fechaActual.getDay() === 6;
 
-      const ocupadas = this.conteoDias[i] || 0;
-      const estaLleno = ocupadas >= this.MAX_CITAS_DIA;
+      const disponibles = this.conteoDias[i] || 0;
+      const sinDisponibilidad = disponibles === 0;
 
       let estadoColor = 'disponible';
-      if (ocupadas > 0 && ocupadas < this.MAX_CITAS_DIA) {
+      if (disponibles > 0 && disponibles < 3) {
         estadoColor = 'parcial';
-      } else if (estaLleno) {
+      } else if (sinDisponibilidad) {
         estadoColor = 'lleno';
       }
 
       this.diasCalendario.push({
         dia: i,
         fecha: fechaActual,
-        deshabilitado: esPasado || esFinDeSemana || excede3Meses,
-        lleno: estaLleno,
-        estado: estadoColor
+        deshabilitado: esPasado || esFinDeSemana || excede3Meses || sinDisponibilidad,
+        lleno: sinDisponibilidad,
+        estado: sinDisponibilidad ? 'lleno' : estadoColor
       });
     }
   }
@@ -146,17 +164,11 @@ export class ScheduleComponent implements OnInit {
     const hoy = new Date();
     const nuevaFecha = new Date(this.mesActual.getFullYear(), this.mesActual.getMonth() + direccion, 1);
 
-    // No permitir ir a meses pasados
     const mesMinimo = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-    if (nuevaFecha < mesMinimo) {
-      return;
-    }
+    if (nuevaFecha < mesMinimo) return;
 
-    // No permitir ir a más de 3 meses hacia adelante
     const mesMaximo = new Date(hoy.getFullYear(), hoy.getMonth() + 3, 1);
-    if (nuevaFecha > mesMaximo) {
-      return;
-    }
+    if (nuevaFecha > mesMaximo) return;
 
     this.mesActual = nuevaFecha;
     this.diaSeleccionado = null;
@@ -177,7 +189,6 @@ export class ScheduleComponent implements OnInit {
     this.citaForm.patchValue({ fecha_hora: '' });
 
     const doctorId = this.citaForm.get('medico_id')?.value;
-
     const year = dia.fecha.getFullYear();
     const month = String(dia.fecha.getMonth() + 1).padStart(2, '0');
     const dayStr = String(dia.dia).padStart(2, '0');
@@ -186,11 +197,7 @@ export class ScheduleComponent implements OnInit {
     this.api.get(`patient/doctor/${doctorId}/available-hours?date=${fechaISO}`).subscribe({
       next: (data: any) => {
         this.horasDisponibles = data.horas || [];
-        if (data.mensaje) {
-          this.mensaje = `⚠️ ${data.mensaje}`;
-        } else {
-          this.mensaje = '';
-        }
+        this.mensaje = data.mensaje ? `⚠️ ${data.mensaje}` : '';
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -216,7 +223,7 @@ export class ScheduleComponent implements OnInit {
     if (this.citaForm.valid) {
       this.api.post('patient/citas', this.citaForm.value).subscribe({
         next: (res: any) => {
-          this.mensaje = `✅ Cita reservada con éxito (Estado: PENDIENTE). Folio de pago generado: ${res.folio_pago || 'Generado'}. Recuerda completar el pago para confirmar tu lugar.`;
+          this.mensaje = `✅ Cita reservada con éxito (Estado: PENDIENTE). Folio generado: ${res.folio_pago || 'Generado'}.`;
           this.cargarDiasOcupadosDelMes();
           this.diaSeleccionado = null;
           this.horaSeleccionada = '';
@@ -225,7 +232,7 @@ export class ScheduleComponent implements OnInit {
           this.cdr.detectChanges();
         },
         error: (err) => {
-          this.mensaje = `❌ ${err.error?.detail || 'Error al agendar la cita. El horario podría estar ocupado o pendiente de pago.'}`;
+          this.mensaje = `❌ ${err.error?.detail || 'Error al agendar la cita.'}`;
           this.cdr.detectChanges();
         }
       });

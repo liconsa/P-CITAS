@@ -1,10 +1,12 @@
 $primary: #0277bd;
 $primary-light: #58a5f0;
+$primary-dark: #01579b;
 $white: #ffffff;
-$text-main: #2c3e50;
-$text-muted: #7f8c8d;
-$border-color: #dce1e6;
+$text-main: #1e293b;
+$text-muted: #64748b;
+$border-color: #cbd5e1;
 $input-bg: #f8fafc;
+$radius: 14px;
 
 // DISEÑO DE PANTALLA DIVIDIDA
 .split-layout {
@@ -12,12 +14,12 @@ $input-bg: #f8fafc;
   flex-direction: column;
   gap: 2rem;
   width: 100%;
-  max-width: 1400px;
+  max-width: 1380px;
   margin: 0 auto;
   min-height: calc(100vh - 120px);
 
   @media (min-width: 992px) {
-    flex-direction: row; // En PC se divide en 2 columnas
+    flex-direction: row;
     align-items: stretch;
   }
 }
@@ -25,9 +27,10 @@ $input-bg: #f8fafc;
 .left-panel, .right-panel {
   flex: 1;
   background: $white;
-  padding: 2.5rem;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  padding: 2.25rem;
+  border-radius: $radius;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  border: 1px solid #e2e8f0;
 }
 
 // PANEL DERECHO: ESTADOS
@@ -39,52 +42,97 @@ $input-bg: #f8fafc;
   height: 100%;
   text-align: center;
   color: $text-muted;
+  padding: 3rem 1rem;
 
   .icon-large {
-    font-size: 5rem;
-    opacity: 0.2;
-    margin-bottom: 1rem;
+    font-size: 4.5rem;
+    opacity: 0.3;
+    margin-bottom: 1.25rem;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.05));
   }
 
-  h3 { color: $text-main; margin-bottom: 0.5rem; }
+  h3 { color: $text-main; margin-bottom: 0.5rem; font-weight: 700; font-size: 1.25rem; }
+  p { max-width: 320px; line-height: 1.5; font-size: 0.95rem; }
 }
 
 .calendar-state h3 {
   color: $primary;
   margin-top: 0;
-  border-bottom: 2px solid $input-bg;
-  padding-bottom: 1rem;
-  margin-bottom: 1.5rem;
+  border-bottom: 2px solid #f1f5f9;
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.25rem;
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 // COMPONENTES DEL FORMULARIO
 .card-header {
   text-align: center;
-  margin-bottom: 2.5rem;
-  .icon-circle { font-size: 2.5rem; margin-bottom: 0.5rem; }
-  h2 { color: $primary; font-size: 1.8rem; margin: 0 0 0.5rem 0; font-weight: 700; }
-  .subtitle { color: $text-muted; font-size: 0.95rem; margin: 0; }
+  margin-bottom: 2rem;
+
+  .icon-circle {
+    font-size: 2.2rem;
+    margin-bottom: 0.6rem;
+    background: #f0f9ff;
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    margin-left: auto;
+    margin-right: auto;
+    box-shadow: 0 4px 12px rgba(2, 119, 189, 0.1);
+  }
+
+  h2 { color: $text-main; font-size: 1.65rem; margin: 0 0 0.35rem 0; font-weight: 800; }
+  .subtitle { color: $text-muted; font-size: 0.92rem; margin: 0; }
 }
 
 .form-group {
-  margin-bottom: 1.8rem;
+  margin-bottom: 1.5rem;
+
   label {
-    display: block; font-weight: 600; color: $text-main; margin-bottom: 0.8rem;
+    display: block;
+    font-weight: 700;
+    color: $text-main;
+    margin-bottom: 0.5rem;
+    font-size: 0.92rem;
+    letter-spacing: -0.2px;
   }
 
   .input-wrapper {
     select, input {
-      width: 100%; padding: 1rem; border: 1.5px solid $border-color;
-      border-radius: 10px; background-color: $input-bg; font-size: 1rem;
-      color: $text-main; transition: all 0.3s ease; box-sizing: border-box;
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border: 1.5px solid $border-color;
+      border-radius: 10px;
+      background-color: $input-bg;
+      font-size: 0.95rem;
+      color: $text-main;
+      transition: all 0.25s ease;
+      box-sizing: border-box;
     }
 
     select {
-      cursor: pointer; appearance: none;
+      cursor: pointer;
+      appearance: none;
       background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%230277bd%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
-      background-repeat: no-repeat; background-position: right 1rem top 50%; background-size: 0.65rem auto;
+      background-repeat: no-repeat;
+      background-position: right 1rem top 50%;
+      background-size: 0.6rem auto;
+      padding-right: 2.5rem;
 
-      &:focus { border-color: $primary-light; background-color: $white; box-shadow: 0 0 0 4px rgba($primary-light, 0.15); outline: none; }
+      &:hover {
+        border-color: #94a3b8;
+      }
+
+      &:focus {
+        border-color: $primary;
+        background-color: $white;
+        box-shadow: 0 0 0 4px rgba($primary, 0.1);
+        outline: none;
+      }
     }
 
     &.date-display input {
@@ -93,38 +141,82 @@ $input-bg: #f8fafc;
       cursor: not-allowed;
       border-style: dashed;
     }
+
     &.date-display.active input {
-      border-color: $primary-light;
-      background-color: rgba($primary, 0.05);
+      border-color: $primary;
+      background-color: #f0f9ff;
       color: $primary;
-      font-weight: bold;
+      font-weight: 700;
+      border-style: solid;
     }
   }
-  .info-text { display: block; margin-top: 0.5rem; color: #607d8b; font-size: 0.85rem; background: #eceff1; padding: 0.5rem; border-radius: 6px; }
+
+  .info-text {
+    display: block;
+    margin-top: 0.4rem;
+    color: #475569;
+    font-size: 0.82rem;
+    background: #f8fafc;
+    padding: 0.45rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+  }
 }
 
 // BOTONES Y ALERTAS
 .btn-primary {
-  display: flex; justify-content: center; align-items: center; width: 100%;
-  background: linear-gradient(to right, $primary, $primary-light); color: $white;
-  border: none; border-radius: 10px; padding: 1rem; font-size: 1.1rem; font-weight: 700;
-  cursor: pointer; margin-top: 2rem; transition: all 0.3s ease;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  background: linear-gradient(135deg, $primary 0%, $primary-dark 100%);
+  color: $white;
+  border: none;
+  border-radius: 10px;
+  padding: 0.95rem;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 1.75rem;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 12px rgba($primary, 0.25);
 
-  .btn-icon { margin-left: 10px; transition: transform 0.3s ease; }
-  &:hover:not(:disabled) {
-    transform: translateY(-2px); box-shadow: 0 8px 15px rgba($primary, 0.3);
-    .btn-icon { transform: translateX(5px); }
+  .btn-icon {
+    margin-left: 8px;
+    transition: transform 0.25s ease;
   }
-  &:disabled { background: #cbd5e1; color: #94a3b8; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba($primary, 0.35);
+    .btn-icon { transform: translateX(4px); }
+  }
+
+  &:disabled {
+    background: #e2e8f0;
+    color: #94a3b8;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 .alert {
-  padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; text-align: center; font-weight: 600;
-  &.success { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
-  &.error { background-color: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+
+  &.success { background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+  &.error { background-color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  &.warning { background-color: #fefce8; color: #854d0e; border: 1px solid #fde047; }
 }
 
-// CALENDARIO INSTITUCIONAL (ESTADOS DINÁMICOS)
+// ==========================================
+// CALENDARIO INSTITUCIONAL (INTACTO COMO PEDISTE)
+// ==========================================
 .sat-calendar {
   border: 1px solid $border-color; border-radius: 12px; padding: 1rem; background: $white; margin-top: 0.5rem;
 
@@ -154,7 +246,7 @@ $input-bg: #f8fafc;
         &:hover { background-color: #bbf7d0 !important; transform: scale(1.05); }
       }
 
-      // 🟡 AMARILLO (Parcial: tiene algunas citas agendadas)
+      // 🟡 AMARILLO (Parcial)
       &.estado-parcial {
         background-color: #fef9c3 !important;
         border-color: #eab308 !important;
@@ -162,7 +254,7 @@ $input-bg: #f8fafc;
         &:hover { background-color: #fef08a !important; transform: scale(1.05); }
       }
 
-      // 🔴 ROJO (Lleno: se agotaron los 6 cupos)
+      // 🔴 ROJO (Lleno)
       &.estado-lleno {
         background-color: #fee2e2 !important;
         border-color: #ef4444 !important;
@@ -193,26 +285,52 @@ $input-bg: #f8fafc;
   }
 }
 
+// HORARIOS DISPONIBLES
 .time-slots-container {
-  margin-top: 2rem;
-  h4 { color: $text-main; margin-bottom: 1rem; }
+  margin-top: 1.75rem;
+  h4 { color: $text-main; margin-bottom: 0.85rem; font-size: 1.05rem; font-weight: 700; }
 }
 
 .time-slots {
-  display: flex; flex-wrap: wrap; gap: 10px;
+  display: flex; flex-wrap: wrap; gap: 8px;
+
   .time-btn {
-    background: $input-bg; border: 1.5px solid $border-color; padding: 0.6rem 1rem; border-radius: 8px; color: $text-main; font-weight: 600; cursor: pointer; transition: all 0.2s;
-    &:hover { border-color: $primary-light; color: $primary; }
-    &.active { background: $primary; color: $white; border-color: $primary; box-shadow: 0 4px 10px rgba($primary, 0.3); }
+    background: $input-bg;
+    border: 1.5px solid $border-color;
+    padding: 0.55rem 0.95rem;
+    border-radius: 8px;
+    color: $text-main;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+      border-color: $primary;
+      color: $primary;
+      background: #f0f9ff;
+    }
+
+    &.active {
+      background: $primary;
+      color: $white;
+      border-color: $primary;
+      box-shadow: 0 4px 12px rgba($primary, 0.3);
+    }
   }
-  .no-hours { color: #f44336; font-weight: bold; width: 100%; text-align: center; }
+
+  .no-hours {
+    color: #dc2626;
+    font-weight: 600;
+    width: 100%;
+    text-align: center;
+    font-size: 0.9rem;
+    padding: 1rem;
+    background: #fef2f2;
+    border-radius: 8px;
+    border: 1px solid #fecaca;
+  }
 }
 
 .slide-in { animation: slideUpFade 0.3s ease-out; }
 @keyframes slideUpFade { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
-.alert {
-  padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; text-align: center; font-weight: 600;
-  &.success { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
-  &.error { background-color: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
-  &.warning { background-color: #fef9c3; color: #854d0e; border: 1px solid #fde047; } // 👈 Estilo para la advertencia
-}

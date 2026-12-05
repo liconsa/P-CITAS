@@ -75,3 +75,12 @@ def login(credenciales: LoginRequest, db: Session = Depends(get_db)):
             "especialidad": getattr(usuario, "especialidad", None)
         }
     }
+@router.get("/me")
+def obtener_usuario_actual(current_user: User = Depends(get_current_user)):
+    """Devuelve los datos del usuario autenticado actualmente."""
+    return {
+        "id": current_user.id,
+        "nombre": current_user.nombre,
+        "correo": current_user.correo,
+        "rol": current_user.rol.value if hasattr(current_user.rol, "value") else current_user.rol
+    }

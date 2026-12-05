@@ -1,63 +1,212 @@
-<div class="dashboard-wrapper">
-  <!-- Banner Principal -->
-  <div class="welcome-banner">
-    <div class="banner-content">
-      <h1>Bienvenido al Portal Médico, {{ nombrePaciente }}</h1>
-      <p>Tu salud es nuestra prioridad. Gestiona tus consultas, revisa tu historial y mantente al día con nuestros servicios hospitalarios.</p>
+<div class="portal-wrapper">
+  <!-- FRANJA SUPERIOR DE BIENVENIDA INSTITUCIONAL -->
+  <section class="top-welcome-bar">
+    <div class="welcome-info">
+      <span class="inst-tag">Portal del Paciente · HEscom</span>
+      <h1>Bienvenido, {{ nombrePaciente }}</h1>
+      <p>Consulta avisos vigentes, agenda tus citas médicas y administra tu historial clínico.</p>
     </div>
-    <div class="banner-illustration">
-      🏥
+
+    <!-- Recordatorio rápido si tiene próxima cita -->
+    <div class="next-appt-pill" *ngIf="proximaCita" routerLink="/patient/appointments">
+      <div class="pill-icon">⏰</div>
+      <div class="pill-details">
+        <span class="pill-label">Próxima Consulta <!--({{ proximaCita.estado }})--></span>
+        <strong>{{ proximaCita.fecha_hora | date:'dd/MM/yyyy · HH:mm' }} hrs</strong>
+        <small>{{ proximaCita.medico_nombre }} · {{ proximaCita.medico_especialidad }}</small>
+      </div>
+      <span class="pill-arrow">➔</span>
     </div>
-  </div>
+  </section>
 
-  <!-- Sección de Accesos Rápidos -->
-  <div class="quick-actions">
-    <h2>¿Qué necesitas hacer hoy?</h2>
+  <!-- ========================================================= -->
+  <!-- CARRUSEL PRINCIPAL DE CARTELERA (ESTILO PORTAL CECyT 3)   -->
+  <!-- ========================================================= -->
+  <section
+    class="hero-carousel-section"
+    (mouseenter)="carruselPausado = true"
+    (mouseleave)="carruselPausado = false">
 
-    <div class="cards-grid">
-      <!-- Tarjeta 1: Agendar -->
-      <a routerLink="/patient/schedule" class="action-card primary-card">
-        <div class="card-icon">📅</div>
-        <h3>Agendar Nueva Cita</h3>
-        <p>Consulta la disponibilidad de nuestros especialistas y reserva tu espacio.</p>
-        <span class="card-link">Comenzar ➔</span>
-      </a>
+    <div class="carousel-viewport">
+      <div
+        class="carousel-track"
+        [style.transform]="'translateX(-' + (indiceActual * 100) + '%)'">
 
-      <!-- Tarjeta 2: Mis Citas -->
-      <a routerLink="/patient/appointments" class="action-card">
-        <div class="card-icon">📋</div>
-        <h3>Mis Citas Pendientes</h3>
-        <p>Revisa, gestiona o cancela las consultas que tienes programadas.</p>
-        <span class="card-link">Ver citas ➔</span>
-      </a>
+        <div
+          class="carousel-slide"
+          *ngFor="let slide of slidesCarrusel"
+          [style.background]="slide.es_respaldo ? slide.gradiente : '#051329'"
+          (click)="abrirCartel(slide)"
+          [class.clickable]="!slide.es_respaldo">
 
-      <!-- Tarjeta 3: Historial -->
-      <a routerLink="/patient/history" class="action-card">
-        <div class="card-icon">🗂️</div>
-        <h3>Historial Clínico</h3>
-        <p>Accede al registro de tus consultas pasadas y recetas emitidas.</p>
-        <span class="card-link">Consultar ➔</span>
-      </a>
-    </div>
-  </div>
+          <!-- Imagen subida por el Administrador -->
+          <img
+            *ngIf="!slide.es_respaldo && slide.imagen_url"
+            [src]="slide.imagen_url"
+            [alt]="slide.titulo"
+            class="slide-bg-image" />
 
-  <!-- Sección de Novedades del Hospital -->
-  <div class="hospital-news">
-    <h2>Novedades y Eventos</h2>
-    <div class="news-container">
-      <div class="news-item">
-        <div class="news-date">Oct 15</div>
-        <div class="news-text">
-          <h4>Campaña de Vacunación contra la Influenza</h4>
-          <p>Acude a nuestras instalaciones para recibir tu dosis anual de forma gratuita.</p>
+          <!-- Degradado oscuro para garantizar lectura del texto -->
+          <div class="slide-overlay"></div>
+
+          <!-- Contenido informativo del banner -->
+          <div class="slide-content">
+            <div class="slide-badges">
+              <span class="badge-category">{{ slide.categoria || 'AVISO INSTITUCIONAL' }}</span>
+              <span class="badge-validity" *ngIf="!slide.es_respaldo && slide.fecha_fin">
+                📅 Vigente hasta {{ slide.fecha_fin | date:'dd/MM/yyyy' }}
+              </span>
+            </div>
+
+            <h2>{{ slide.titulo }}</h2>
+            <p *ngIf="slide.descripcion">{{ slide.descripcion }}</p>
+
+            <div class="slide-actions" *ngIf="!slide.es_respaldo">
+              <button type="button" class="btn-view-poster" (click)="abrirCartel(slide); $event.stopPropagation()">
+                🔍 Ver cartel completo
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="news-item">
-        <div class="news-date">Oct 20</div>
-        <div class="news-text">
-          <h4>Nuevos Especialistas en Cardiología</h4>
-          <p>Le damos la bienvenida al Dr. Hernández, experto en salud cardiovascular.</p>
+
+      <!-- Controles Anterior / Siguiente -->
+      <button
+        type="button"
+        class="carousel-arrow prev"
+        *ngIf="slidesCarrusel.length > 1"
+        (click)="anteriorSlide()"
+        aria-label="Anterior">
+        ‹
+      </button>
+
+      <button
+        type="button"
+        class="carousel-arrow next"
+        *ngIf="slidesCarrusel.length > 1"
+        (click)="siguienteSlide()"
+        aria-label="Siguiente">
+        ›
+      </button>
+
+      <!-- Indicadores inferiores (Dots) -->
+      <div class="carousel-dots" *ngIf="slidesCarrusel.length > 1">
+        <button
+          type="button"
+          *ngFor="let s of slidesCarrusel; let i = index"
+          class="dot-btn"
+          [class.active]="i === indiceActual"
+          (click)="irASlide(i)"
+          [attr.aria-label]="'Ir al aviso ' + (i + 1)">
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MÓDULO DE TRÁMITES Y SERVICIOS AL PACIENTE                -->
+  <!-- ========================================================= -->
+  <section class="services-section">
+    <div class="section-heading">
+      <div>
+        <h2>Servicios y Atención Médica</h2>
+        <p>Accesos directos a las herramientas de gestión de tu salud</p>
+      </div>
+    </div>
+
+    <div class="services-grid">
+      <a routerLink="/patient/schedule" class="service-card featured">
+        <div class="service-icon-box blue">📅</div>
+        <div class="service-body">
+          <h3>Agendar Nueva Cita</h3>
+          <p>Selecciona especialidad, médico y bloque disponible de lunes a viernes.</p>
+          <span class="service-cta">Reservar horario ➔</span>
         </div>
+      </a>
+
+      <a routerLink="/patient/appointments" class="service-card">
+        <div class="service-icon-box teal">📋</div>
+        <div class="service-body">
+          <h3>Mis Citas y Pagos</h3>
+          <p>Consulta tus citas programadas, realiza pagos o gestiona cancelaciones.</p>
+          <span class="service-cta">Administrar citas ➔</span>
+        </div>
+      </a>
+
+      <a routerLink="/patient/history" class="service-card">
+        <div class="service-icon-box indigo">🗂️</div>
+        <div class="service-body">
+          <h3>Expediente Clínico</h3>
+          <p>Actualiza tus datos médicos, alergias y revisa diagnósticos anteriores.</p>
+          <span class="service-cta">Abrir expediente ➔</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- CARTELERA INFORMATIVA Y AVISOS VIGENTES                   -->
+  <!-- ========================================================= -->
+  <section class="bulletin-section">
+    <div class="section-heading">
+      <div>
+        <h2>📢 Cartelera de Avisos y Campañas Vigentes</h2>
+        <p>Comunicados oficiales y jornadas de salud activas en la unidad médica</p>
+      </div>
+    </div>
+
+    <!-- Estado cargando -->
+    <div class="bulletin-loading" *ngIf="cargandoCartelera">
+      ⏳ Cargando avisos vigentes...
+    </div>
+
+    <!-- Tarjetas de avisos reales cargados por Administración -->
+    <div class="bulletin-grid" *ngIf="!cargandoCartelera && eventosCartelera.length > 0">
+      <article
+        class="bulletin-card"
+        *ngFor="let ev of eventosCartelera"
+        (click)="abrirCartel(ev)">
+        <div class="bulletin-thumb">
+          <img [src]="ev.imagen_url" [alt]="ev.titulo" />
+          <span class="bulletin-cat">{{ ev.categoria }}</span>
+        </div>
+        <div class="bulletin-body">
+          <div class="bulletin-dates">
+            Del {{ ev.fecha_inicio | date:'dd/MM/yyyy' }} al {{ ev.fecha_fin | date:'dd/MM/yyyy' }}
+          </div>
+          <h3>{{ ev.titulo }}</h3>
+          <p>{{ ev.descripcion || 'Haz clic para visualizar el cartel informativo completo.' }}</p>
+          <span class="bulletin-more">Ver detalle del aviso →</span>
+        </div>
+      </article>
+    </div>
+
+    <!-- Mensaje institucional cuando no hay avisos publicados -->
+    <div class="bulletin-empty" *ngIf="!cargandoCartelera && eventosCartelera.length === 0">
+      <div class="empty-icon">📌</div>
+      <div>
+        <h4>Sin avisos extraordinarios en cartelera</h4>
+        <p>Todos nuestros servicios de consulta externa operan en horario habitual de lunes a viernes de 08:00 a 19:00 hrs.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL / VISOR DE CARTEL COMPLETO -->
+  <div class="poster-modal-backdrop" *ngIf="eventoModal" (click)="cerrarCartel()">
+    <div class="poster-modal-card" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close-btn" (click)="cerrarCartel()" aria-label="Cerrar">✕</button>
+      <div class="modal-image-wrap">
+        <img [src]="eventoModal.imagen_url" [alt]="eventoModal.titulo" />
+      </div>
+      <div class="modal-caption">
+        <div class="modal-meta">
+          <span class="badge-category">{{ eventoModal.categoria }}</span>
+          <span class="modal-dates">
+            Vigencia: {{ eventoModal.fecha_inicio | date:'dd/MM/yyyy' }} — {{ eventoModal.fecha_fin | date:'dd/MM/yyyy' }}
+          </span>
+        </div>
+        <h3>{{ eventoModal.titulo }}</h3>
+        <p *ngIf="eventoModal.descripcion">{{ eventoModal.descripcion }}</p>
       </div>
     </div>
   </div>

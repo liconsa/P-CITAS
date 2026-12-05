@@ -29,18 +29,13 @@
           <td>
             <span class="badge" [ngClass]="{
               'pendiente': c.estado === 'PENDIENTE',
-              'confirmada': c.estado === 'CONFIRMADA',
+              'confirmada': c.estado === 'CONFIRMADA' || c.estado === 'PAGADA',
               'cancelada': c.estado === 'CANCELADA'
             }">
               {{ c.estado }}
             </span>
           </td>
           <td class="actions-cell">
-            <button type="button" class="btn-confirm"
-                    *ngIf="c.estado === 'PENDIENTE'"
-                    (click)="confirmarCita(c.id)">
-              Confirmar ✔️️
-            </button>
             <button type="button" class="btn-cancel"
                     *ngIf="c.estado !== 'CANCELADA'"
                     (click)="cancelarCita(c.id)">
