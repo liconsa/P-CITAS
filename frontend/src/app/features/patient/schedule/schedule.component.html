@@ -8,7 +8,7 @@
       <p class="subtitle">Completa los pasos para agendar tu consulta.</p>
     </div>
 
-    <!-- Contenedor de alertas dinámico para éxito, error o advertencias (⚠️️) -->
+    <!-- Contenedor de alertas dinámico -->
     <div *ngIf="mensaje" class="alert" [ngClass]="{
       'success': mensaje.includes('✅'),
       'error': mensaje.includes('❌'),
@@ -19,22 +19,37 @@
 
     <form [formGroup]="citaForm" (ngSubmit)="agendar()">
 
-      <!-- Paso 1: Médico -->
+      <!-- Paso 1: Especialidad -->
       <div class="form-group">
-        <label>👩‍‍⚕️ 1. Selecciona a tu Médico</label>
+        <label>🩺 1. Selecciona la Especialidad</label>
         <div class="input-wrapper">
-          <select formControlName="medico_id" (change)="onDoctorSeleccionado()">
-            <option value="" disabled selected>Elige un especialista...</option>
-            <option *ngFor="let doc of doctores" [value]="doc.id">
-              Dr(a). {{ doc.nombre }} - {{ doc.especialidad }} <span *ngIf="doc.tiene_cita_pendiente">(⚠️ Con cita activa)</span>
+          <select formControlName="especialidad" (change)="onEspecialidadSeleccionada()">
+            <option value="" disabled selected>Elige una especialidad...</option>
+            <option *ngFor="let esp of especialidades" [value]="esp">
+              {{ esp }}
             </option>
           </select>
         </div>
       </div>
 
-      <!-- Paso 2: Resumen de Fecha Seleccionada -->
+      <!-- Paso 2: Médico (Filtrado por Especialidad) -->
       <div class="form-group">
-        <label>🕒 2. Fecha y Hora de la Consulta</label>
+        <label>👩‍⚕️ 2. Selecciona a tu Médico</label>
+        <div class="input-wrapper">
+          <select formControlName="medico_id" (change)="onDoctorSeleccionado()">
+            <option value="" disabled selected>
+              {{ citaForm.get('especialidad')?.value ? 'Elige un especialista...' : 'Primero selecciona una especialidad ➔' }}
+            </option>
+            <option *ngFor="let doc of doctoresFiltrados" [value]="doc.id">
+              Dr(a). {{ doc.nombre }} <span *ngIf="doc.tiene_cita_pendiente">(⚠️ Con cita activa)</span>
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Paso 3: Resumen de Fecha Seleccionada -->
+      <div class="form-group">
+        <label>🕒 3. Fecha y Hora de la Consulta</label>
         <div class="input-wrapper date-display" [class.active]="panelDerecho === 'calendario'">
           <input type="text" readonly placeholder="Selecciona en el panel derecho ➔"
                  [value]="citaForm.get('fecha_hora')?.value ? (citaForm.get('fecha_hora')?.value | date:'dd/MM/yyyy HH:mm') : ''">
@@ -56,7 +71,7 @@
     <div class="empty-state" *ngIf="panelDerecho === 'vacio'">
       <div class="icon-large">📅</div>
       <h3>Panel de Disponibilidad</h3>
-      <p>Selecciona un médico en el panel izquierdo para visualizar su agenda y horarios disponibles.</p>
+      <p>Selecciona una especialidad y un médico en el panel izquierdo para visualizar su agenda y horarios disponibles.</p>
     </div>
 
     <!-- Estado de Calendario -->
@@ -74,7 +89,7 @@
           <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
         </div>
 
-        <!-- DÍAS DEL CALENDARIO CON ESTADOS DINÁMICOS -->
+        <!-- DÍAS DEL CALENDARIO -->
         <div class="calendar-grid days">
           <div *ngFor="let d of diasCalendario"
                class="day-box"

@@ -1,43 +1,149 @@
-<header *ngIf="authService.estaAutenticado()">
-  <nav>
-    <!-- LOGO CLICKEABLE: Redirige al dashboard según el rol o por defecto al de paciente -->
-    <div class="logo">
-      <a routerLink="/patient/dashboard" class="logo-link">
-        <h1>Hospital System</h1>
-      </a>
+<div class="app-shell">
+  <!-- BARRA DE NAVEGACIÓN SUPERIOR -->
+  <header
+    class="main-header"
+    [class.navbar-hidden]="isNavbarHidden"
+    *ngIf="authService.estaAutenticado()">
+    <nav class="navbar">
+      <!-- Marca HEscom + Redirección dinámica según el rol -->
+      <div class="brand-group">
+        <a [routerLink]="obtenerRutaInicio()" class="logo-link" title="Ir a mi panel principal">
+          <div class="logo-mark" aria-hidden="true">
+            <svg width="42" height="42" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="hescomGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0ea5e9" />
+                  <stop offset="100%" stop-color="#0369a1" />
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#hescomGrad)" stroke="#7dd3fc" stroke-width="1.5" />
+              <path d="M37 9v6M34 12h6" stroke="#bae6fd" stroke-width="2" stroke-linecap="round" />
+              <text
+                x="22"
+                y="31"
+                text-anchor="middle"
+                fill="#ffffff"
+                font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+                font-size="19"
+                font-weight="800"
+                letter-spacing="-0.5">
+                HE
+              </text>
+            </svg>
+          </div>
+
+          <div class="logo-text">
+            <span class="brand-title">HEscom</span>
+            <span class="brand-sub">Hospital ESCOM · Portal Clínico</span>
+          </div>
+        </a>
+
+        <span class="role-badge" [ngClass]="obtenerClaseRol()" *ngIf="obtenerEtiquetaRol()">
+          {{ obtenerEtiquetaRol() }}
+        </span>
+      </div>
+
+      <!-- Enlaces de Navegación por Rol -->
+      <ul class="nav-links">
+        <!-- Menú Administrador -->
+        <ng-container *ngIf="esAdmin()">
+          <li>
+            <a
+              routerLink="/admin"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }">
+              Panel de Control
+            </a>
+          </li>
+        </ng-container>
+
+        <!-- Menú Paciente -->
+        <ng-container *ngIf="authService.obtenerRolActual() === 'paciente'">
+          <li><a routerLink="/patient/dashboard" routerLinkActive="active">Inicio</a></li>
+          <li><a routerLink="/patient/schedule" routerLinkActive="active">Agendar Cita</a></li>
+          <li><a routerLink="/patient/appointments" routerLinkActive="active">Mis Citas</a></li>
+          <li><a routerLink="/patient/history" routerLinkActive="active">Mi Expediente</a></li>
+        </ng-container>
+
+        <!-- Menú Médico -->
+        <ng-container *ngIf="authService.obtenerRolActual() === 'medico'">
+          <li><a routerLink="/doctor/agenda" routerLinkActive="active">Mi Agenda</a></li>
+          <li><a routerLink="/doctor/prescriptions" routerLinkActive="active">Recetas Médicas</a></li>
+        </ng-container>
+
+        <!-- Menú Recepcionista -->
+        <ng-container *ngIf="authService.obtenerRolActual() === 'recepcionista'">
+          <li><a routerLink="/receptionist/appointments" routerLinkActive="active">Control de Citas</a></li>
+          <li><a routerLink="/receptionist/staff" routerLinkActive="active">Personal Médico</a></li>
+        </ng-container>
+
+        <!-- Botón de Cerrar Sesión (solo ícono rojo transparente) -->
+        <li class="nav-action">
+          <button
+            type="button"
+            class="logout-btn"
+            (click)="logout()"
+            title="Cerrar Sesión"
+            aria-label="Cerrar Sesión">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline class="exit-arrow" points="16 17 21 12 16 7" />
+              <line class="exit-arrow" x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- CONTENIDO DINÁMICO DE LAS VISTAS -->
+  <main class="main-content">
+    <router-outlet></router-outlet>
+  </main>
+
+  <!-- PIE DE PÁGINA AZUL MARINO OSCURO -->
+  <footer class="main-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="footer-brand">
+          <span class="footer-he-badge">HE</span>
+          <div>
+            <strong>HEscom · Hospital ESCOM</strong>
+            <span class="footer-tagline">Sistema Integral de Gestión Médica</span>
+          </div>
+        </div>
+        <p class="footer-desc">
+          Plataforma institucional dedicada a la administración de consultas médicas, historial clínico digital, recetas y atención oportuna al paciente.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Horarios de Atención</h4>
+        <ul class="footer-list">
+          <li><span>🕒</span> Consulta Externa: Lun – Vie · 08:00 a 19:00 hrs</li>
+          <li><span>🩺</span> Especialidades: Sábados · 09:00 a 15:00 hrs</li>
+          <li><span>🚑</span> Atención de Urgencias: 24 horas / 365 días</li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Contacto y Ubicación</h4>
+        <ul class="footer-list">
+          <li><span>📞</span> Línea Directa: 55-5729-6000 ext. 52000</li>
+          <li><span>✉️</span> Contacto: atencion&#64;hescom.ipn.mx</li>
+          <li><span>📍</span> Unidad Profesional Adolfo López Mateos, CDMX</li>
+        </ul>
+      </div>
     </div>
 
-    <ul class="nav-links">
-      <!-- Menú Administrador -->
-      <ng-container *ngIf="authService.obtenerRolActual() === 'administrador'">
-        <li><a routerLink="/admin" routerLinkActive="active">Gestión de Usuarios</a></li>
-      </ng-container>
-
-      <!-- Menú Paciente -->
-      <ng-container *ngIf="authService.obtenerRolActual() === 'paciente'">
-        <li><a routerLink="/patient/dashboard" routerLinkActive="active">Inicio</a></li>
-        <li><a routerLink="/patient/schedule" routerLinkActive="active">Agendar Cita</a></li>
-        <li><a routerLink="/patient/appointments" routerLinkActive="active">Mis Citas Pendientes</a></li>
-      </ng-container>
-
-      <!-- Menú Médico -->
-      <ng-container *ngIf="authService.obtenerRolActual() === 'medico'">
-        <li><a routerLink="/doctor/agenda" routerLinkActive="active">Mi Agenda</a></li>
-      </ng-container>
-
-      <!-- Menú Recepcionista -->
-      <ng-container *ngIf="authService.obtenerRolActual() === 'recepcionista'">
-        <li><a routerLink="/receptionist/appointments" routerLinkActive="active">Control de Citas</a></li>
-        <li><a routerLink="/receptionist/staff" routerLinkActive="active">Personal Médico</a></li>
-      </ng-container>
-
-      <!-- Botón de Cerrar Sesión común para todos -->
-      <li><button class="logout-btn" (click)="logout()">Cerrar Sesión</button></li>
-    </ul>
-  </nav>
-</header>
-
-<main>
-  <!-- Aquí se inyectan dinámicamente las vistas según la ruta -->
-  <router-outlet></router-outlet>
-</main>
+    <div class="footer-bottom">
+      <span>© 2026 HEscom · Hospital ESCOM. Todos los derechos reservados.</span>
+      <a
+        *ngIf="authService.estaAutenticado()"
+        [routerLink]="obtenerRutaInicio()"
+        class="footer-home-link">
+        Volver a mi panel principal →
+      </a>
+    </div>
+  </footer>
+</div>

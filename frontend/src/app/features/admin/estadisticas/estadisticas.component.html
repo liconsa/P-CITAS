@@ -1,0 +1,163 @@
+<div class="stats-container">
+  <!-- Encabezado y Filtros -->
+  <div class="stats-header">
+    <div>
+      <h2>Reporte Administrativo y Financiero</h2>
+      <p class="subtitle">Control mensual de pacientes, ingresos, cancelaciones, pérdidas y reembolsos</p>
+    </div>
+
+    <div class="filters">
+      <select [(ngModel)]="anioSeleccionado" (change)="cargarEstadisticas()">
+        <option [ngValue]="2025">2025</option>
+        <option [ngValue]="2026">2026</option>
+      </select>
+
+      <select [(ngModel)]="mesSeleccionado" (change)="cargarEstadisticas()">
+        <option [ngValue]="null">Todo el año {{ anioSeleccionado }}</option>
+        <option *ngFor="let m of meses" [ngValue]="m.num">{{ m.nombre }}</option>
+      </select>
+
+      <button type="button" class="btn-refresh" (click)="cargarEstadisticas()" [disabled]="cargando">
+        {{ cargando ? '⏳' : ' ' }} Actualizar
+      </button>
+    </div>
+  </div>
+
+  <!-- Tarjetas de Resumen (KPIs) -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Clientes Atendidos</span>
+      <strong class="kpi-value">{{ resumen.clientes_unicos }}</strong>
+      <small>{{ resumen.total_citas }} citas registradas</small>
+    </div>
+
+    <div class="kpi-card success">
+      <span class="kpi-label">Citas Pagadas</span>
+      <strong class="kpi-value">{{ resumen.pagadas }}</strong>
+      <small>{{ resumen.pendientes }} pendientes de pago</small>
+    </div>
+
+    <div class="kpi-card danger">
+      <span class="kpi-label">Citas Canceladas</span>
+      <strong class="kpi-value">{{ resumen.canceladas }}</strong>
+      <small>Devuelto: ${{ resumen.total_reembolsado | number:'1.2-2' }}</small>
+    </div>
+
+    <div class="kpi-card loss">
+      <span class="kpi-label">Pérdidas Totales</span>
+      <strong class="kpi-value">${{ resumen.perdida_total | number:'1.2-2' }}</strong>
+      <small>Reembolsos: ${{ resumen.total_reembolsado | number:'1.2-2' }} · Sin cobro: ${{ resumen.perdida_sin_cobro | number:'1.2-2' }}</small>
+    </div>
+
+    <div class="kpi-card primary">
+      <span class="kpi-label">Ganancia Neta</span>
+      <strong class="kpi-value">${{ resumen.ganancia_neta | number:'1.2-2' }}</strong>
+      <small>Ingreso bruto: ${{ resumen.ingresos_brutos | number:'1.2-2' }}</small>
+    </div>
+  </div>
+
+  <!-- Gráfica 1: Distribución Porcentual de Citas -->
+  <div class="chart-card">
+    <h3>Distribución de Citas en el Periodo</h3>
+    <div class="stacked-bar" *ngIf="resumen.total_citas > 0; else sinCitas">
+      <div
+        class="seg paid"
+        *ngIf="resumen.pagadas > 0"
+        [style.width.%]="calcularPorcentajeEstado(resumen.pagadas)"
+        [title]="'Pagadas: ' + resumen.pagadas">
+        {{ calcularPorcentajeEstado(resumen.pagadas) }}%
+      </div>
+      <div
+        class="seg pending"
+        *ngIf="resumen.pendientes > 0"
+        [style.width.%]="calcularPorcentajeEstado(resumen.pendientes)"
+        [title]="'Pendientes: ' + resumen.pendientes">
+        {{ calcularPorcentajeEstado(resumen.pendientes) }}%
+      </div>
+      <div
+        class="seg canceled"
+        *ngIf="resumen.canceladas > 0"
+        [style.width.%]="calcularPorcentajeEstado(resumen.canceladas)"
+        [title]="'Canceladas: ' + resumen.canceladas">
+        {{ calcularPorcentajeEstado(resumen.canceladas) }}%
+      </div>
+    </div>
+
+    <ng-template #sinCitas>
+      <p class="empty-msg">No hay citas registradas en el periodo seleccionado.</p>
+    </ng-template>
+
+    <div class="legend">
+      <span><i class="dot paid"></i> Pagadas ({{ resumen.pagadas }})</span>
+      <span><i class="dot pending"></i> Pendientes ({{ resumen.pendientes }})</span>
+      <span><i class="dot canceled"></i> Canceladas ({{ resumen.canceladas }})</span>
+    </div>
+  </div>
+
+  <!-- Gráfica 2: Comparativa Mensual Ingresos vs Pérdidas y Reembolsos -->
+  <div class="chart-card">
+    <h3>Ingresos Brutos vs. Pérdidas y Reembolsos por Mes ({{ anioSeleccionado }})</h3>
+    <div class="bar-chart">
+      <div class="bar-group" *ngFor="let item of serieMensual">
+        <div class="bars">
+          <div
+            class="bar income"
+            [style.height.%]="calcularAlturaBarra(item.ingresos)"
+            [title]="item.mes + ' - Ingresos: $' + (item.ingresos | number:'1.2-2')">
+          </div>
+          <div
+            class="bar loss"
+            [style.height.%]="calcularAlturaBarra(item.perdidas)"
+            [title]="item.mes + ' - Pérdidas totales: $' + (item.perdidas | number:'1.2-2')">
+          </div>
+          <div
+            class="bar refund"
+            [style.height.%]="calcularAlturaBarra(item.reembolsos)"
+            [title]="item.mes + ' - Reembolsos: $' + (item.reembolsos | number:'1.2-2')">
+          </div>
+        </div>
+        <span class="bar-label">{{ item.mes }}</span>
+        <small class="bar-sub">{{ item.clientes }} cli.</small>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="dot income"></i> Ingresos Brutos</span>
+      <span><i class="dot loss"></i> Pérdidas (Reembolsos + No percibido)</span>
+      <span><i class="dot refund"></i> Reembolsos Emitidos</span>
+    </div>
+  </div>
+
+  <!-- Tabla de Historial de Reembolsos (PostgreSQL) -->
+  <div class="chart-card">
+    <h3>Historial Detallado de Reembolsos</h3>
+    <div class="table-responsive">
+      <table class="refund-table">
+        <thead>
+          <tr>
+            <th>Folio Pago</th>
+            <th>Paciente</th>
+            <th>Monto Pagado</th>
+            <th>% Reembolso</th>
+            <th>Monto Devuelto</th>
+            <th>Cancelado Por</th>
+            <th>Fecha</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of listaReembolsos">
+            <td><code>{{ r.folio_pago }}</code></td>
+            <td><strong>{{ r.paciente }}</strong></td>
+            <td>${{ r.monto_original | number:'1.2-2' }}</td>
+            <td>{{ r.porcentaje }}%</td>
+            <td class="refund-amount">${{ r.monto_reembolsado | number:'1.2-2' }}</td>
+            <td><span class="role-badge">{{ r.cancelado_por }}</span></td>
+            <td>{{ r.fecha_reembolso | date:'dd/MM/yyyy HH:mm' }}</td>
+          </tr>
+          <tr *ngIf="listaReembolsos.length === 0">
+            <td colspan="7" class="empty-msg">No hay reembolsos registrados en este periodo.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

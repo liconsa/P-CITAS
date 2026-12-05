@@ -1,19 +1,21 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import extract
-from datetime import datetime, date, timedelta
-from typing import List, Optional
+from datetime import datetime, date
+from typing import Optional
 
 from app.core.database import get_db
 from app.models.appointment import Appointment
-from app.models.jornada import Jornada
+from app.models.jornada import Jornada, PlantillaHorario
 from app.models.user import User, RolUsuario
+from app.models.reembolso import Reembolso
+from app.models.evento import EventoCartelera
 from app.api.routes_auth import get_current_user
+from app.api.routes_admin import sincronizar_jornadas_semanales, limpiar_eventos_vencidos
 
 from app.schemas.appointment_schema import (
     AppointmentCreate,
-    AppointmentResponse,
-    AppointmentPayment
+    AppointmentResponse
 )
 from app.services.appointment_service import (
     validar_restricciones_cita,
@@ -25,12 +27,41 @@ from app.services.cancellation_policies import (
     procesar_cancelacion_cita,
     es_cita_cancelable,
     generar_folio_pago,
-    CitaInmutable
+    CitaInmutable,
+    registrar_reembolso_db
 )
 
 router = APIRouter(prefix="/patient", tags=["Paciente"])
 
 EXPEDIENTE_DB = {}
+
+
+@router.get("/cartelera")
+def obtener_cartelera_activa(db: Session = Depends(get_db)):
+    """Devuelve los banners vigentes para el carrusel del paciente y depura los vencidos."""
+    limpiar_eventos_vencidos(db)
+    hoy = date.today()
+    activos = (
+        db.query(EventoCartelera)
+        .filter(
+            EventoCartelera.fecha_inicio <= hoy,
+            EventoCartelera.fecha_fin >= hoy
+        )
+        .order_by(EventoCartelera.id.desc())
+        .all()
+    )
+    return [
+        {
+            "id": e.id,
+            "titulo": e.titulo,
+            "descripcion": e.descripcion,
+            "categoria": e.categoria,
+            "imagen_url": f"http://localhost:8000{e.imagen_url}",
+            "fecha_inicio": e.fecha_inicio,
+            "fecha_fin": e.fecha_fin
+        }
+        for e in activos
+    ]
 
 
 @router.get("/history")
@@ -80,23 +111,38 @@ def get_doctors(usuario_actual: User = Depends(get_current_user), db: Session = 
 
 @router.get("/doctor/{doctor_id}/occupied-days")
 def get_occupied_days(doctor_id: int, year: int, month: int, db: Session = Depends(get_db)):
+    sincronizar_jornadas_semanales(db)
+
+    ahora = datetime.now()
+
+    # Buscamos todas las jornadas del mes para este médico que estén DISPONIBLES y sean futuras
     jornadas = db.query(Jornada).filter(
         Jornada.medico_id == doctor_id,
         extract('year', Jornada.fecha_hora) == year,
         extract('month', Jornada.fecha_hora) == month,
-        Jornada.estado.in_(["PENDIENTE", "PAGADO"])
+        Jornada.estado == "DISPONIBLE",
+        Jornada.fecha_hora > ahora
     ).all()
+
+    # Si aún no hay jornadas materializadas para este mes pero el médico tiene plantilla,
+    # podemos materializarlas rápidamente o validar contra su plantilla de días hábiles.
     conteo_por_dia = {}
     for j in jornadas:
         dia = j.fecha_hora.day
         conteo_por_dia[dia] = conteo_por_dia.get(dia, 0) + 1
+
     return {"conteo_por_dia": conteo_por_dia}
 
-
 @router.get("/doctor/{doctor_id}/available-hours")
-def get_available_hours(doctor_id: int, date: str, usuario_actual: User = Depends(get_current_user),
-                        db: Session = Depends(get_db)):
+def get_available_hours(
+        doctor_id: int,
+        date: str,
+        usuario_actual: User = Depends(get_current_user),
+        db: Session = Depends(get_db)
+):
+    sincronizar_jornadas_semanales(db)
     paciente_id = usuario_actual.id
+
     tiene_cita_previa = db.query(Appointment).filter(
         Appointment.paciente_id == paciente_id,
         Appointment.medico_id == doctor_id,
@@ -106,6 +152,11 @@ def get_available_hours(doctor_id: int, date: str, usuario_actual: User = Depend
         return {"horas": [], "mensaje": "Ya cuentas con una cita pendiente o pagada con este médico."}
 
     fecha_obj = datetime.strptime(date, "%Y-%m-%d").date()
+
+    # Solo atención entre semana (Lunes=0 a Viernes=4)
+    if fecha_obj.weekday() >= 5:
+        return {"horas": [], "mensaje": "Las consultas solo están disponibles de lunes a viernes."}
+
     jornadas_dia = db.query(Jornada).filter(
         Jornada.medico_id == doctor_id,
         extract('year', Jornada.fecha_hora) == fecha_obj.year,
@@ -113,28 +164,52 @@ def get_available_hours(doctor_id: int, date: str, usuario_actual: User = Depend
         extract('day', Jornada.fecha_hora) == fecha_obj.day
     ).order_by(Jornada.fecha_hora.asc()).all()
 
-    if not jornadas_dia:
-        horarios_base = ["09:00", "10:30", "12:00", "13:30", "15:00", "16:30"]
-        for h_str in horarios_base:
-            h_dt = datetime.combine(fecha_obj, datetime.strptime(h_str, "%H:%M").time())
-            db.add(Jornada(medico_id=doctor_id, fecha_hora=h_dt, duracion_minutos=60, estado="DISPONIBLE"))
-        db.commit()
-        jornadas_dia = db.query(Jornada).filter(
-            Jornada.medico_id == doctor_id,
-            extract('year', Jornada.fecha_hora) == fecha_obj.year,
-            extract('month', Jornada.fecha_hora) == fecha_obj.month,
-            extract('day', Jornada.fecha_hora) == fecha_obj.day
-        ).order_by(Jornada.fecha_hora.asc()).all()
+    # Si es una fecha futura (>7 días) aún no materializada, generarla desde su plantilla semanal
+    if not jornadas_dia and fecha_obj >= datetime.now().date():
+        plantillas_dia = db.query(PlantillaHorario).filter(
+            PlantillaHorario.medico_id == doctor_id,
+            PlantillaHorario.dia_semana == fecha_obj.weekday(),
+            PlantillaHorario.activo == True
+        ).order_by(PlantillaHorario.hora.asc()).all()
 
-    horas_disponibles = [j.fecha_hora.strftime("%H:%M") for j in jornadas_dia if j.estado == "DISPONIBLE"]
+        for p in plantillas_dia:
+            h_dt = datetime.combine(fecha_obj, datetime.strptime(p.hora, "%H:%M").time())
+            if h_dt > datetime.now():
+                db.add(Jornada(
+                    medico_id=doctor_id,
+                    fecha_hora=h_dt,
+                    duracion_minutos=60,
+                    estado="DISPONIBLE",
+                    asignado_por_id=1
+                ))
+        if plantillas_dia:
+            db.commit()
+            jornadas_dia = db.query(Jornada).filter(
+                Jornada.medico_id == doctor_id,
+                extract('year', Jornada.fecha_hora) == fecha_obj.year,
+                extract('month', Jornada.fecha_hora) == fecha_obj.month,
+                extract('day', Jornada.fecha_hora) == fecha_obj.day
+            ).order_by(Jornada.fecha_hora.asc()).all()
+
+    horas_disponibles = [
+        j.fecha_hora.strftime("%H:%M")
+        for j in jornadas_dia
+        if j.estado == "DISPONIBLE" and j.fecha_hora > datetime.now()
+    ]
     return {"horas": horas_disponibles}
 
 
 @router.post("/citas", response_model=AppointmentResponse)
-def agendar_cita(cita_in: AppointmentCreate, usuario_actual: User = Depends(get_current_user),
-                 db: Session = Depends(get_db)):
+def agendar_cita(
+        cita_in: AppointmentCreate,
+        usuario_actual: User = Depends(get_current_user),
+        db: Session = Depends(get_db)
+):
     paciente_id = usuario_actual.id
     ahora = datetime.now()
+
+    if cita_in.fecha_hora.weekday() >= 5:
+        raise HTTPException(status_code=400, detail="Solo se pueden agendar citas de lunes a viernes.")
 
     paciente_ocupado = db.query(Appointment).filter(
         Appointment.paciente_id == paciente_id,
@@ -142,8 +217,10 @@ def agendar_cita(cita_in: AppointmentCreate, usuario_actual: User = Depends(get_
         Appointment.estado != "CANCELADA"
     ).first()
     if paciente_ocupado:
-        raise HTTPException(status_code=400,
-                            detail="Ya tienes otra cita agendada en este mismo horario con otro médico.")
+        raise HTTPException(
+            status_code=400,
+            detail="Ya tienes otra cita agendada en este mismo horario con otro médico."
+        )
 
     citas_db = db.query(Appointment).filter(
         Appointment.paciente_id == paciente_id,
@@ -159,14 +236,35 @@ def agendar_cita(cita_in: AppointmentCreate, usuario_actual: User = Depends(get_
         Jornada.medico_id == cita_in.medico_id,
         Jornada.fecha_hora == cita_in.fecha_hora
     ).first()
+
     if not jornada:
-        jornada = Jornada(medico_id=cita_in.medico_id, fecha_hora=cita_in.fecha_hora, duracion_minutos=60,
-                          estado="DISPONIBLE")
+        # Validar que el bloque de 1 hora exista en la plantilla semanal activa del médico
+        hora_str = cita_in.fecha_hora.strftime("%H:%M")
+        plantilla = db.query(PlantillaHorario).filter(
+            PlantillaHorario.medico_id == cita_in.medico_id,
+            PlantillaHorario.dia_semana == cita_in.fecha_hora.weekday(),
+            PlantillaHorario.hora == hora_str,
+            PlantillaHorario.activo == True
+        ).first()
+        if not plantilla:
+            raise HTTPException(
+                status_code=400,
+                detail="El horario seleccionado no forma parte de la jornada laboral del médico."
+            )
+
+        jornada = Jornada(
+            medico_id=cita_in.medico_id,
+            fecha_hora=cita_in.fecha_hora,
+            duracion_minutos=60,
+            estado="DISPONIBLE",
+            asignado_por_id=1
+        )
         db.add(jornada)
         db.flush()
 
     error_jornada = validar_disponibilidad_jornada(
-        SlotJornada(medico_id=jornada.medico_id, fecha_hora=jornada.fecha_hora, estado=jornada.estado))
+        SlotJornada(medico_id=jornada.medico_id, fecha_hora=jornada.fecha_hora, estado=jornada.estado)
+    )
     if error_jornada:
         raise HTTPException(status_code=400, detail=error_jornada)
 
@@ -217,12 +315,20 @@ def simular_pago_cita(cita_id: int, payload: Optional[dict] = None, db: Session 
 
     db.commit()
     db.refresh(cita)
-    return {"mensaje": "Pago registrado con éxito.", "cita_id": cita.id, "folio_pago": cita.folio_pago,
-            "estado": cita.estado}
+    return {
+        "mensaje": "Pago registrado con éxito.",
+        "cita_id": cita.id,
+        "folio_pago": cita.folio_pago,
+        "estado": cita.estado
+    }
 
 
 @router.post("/citas/{cita_id}/cancelar")
-def cancelar_cita_paciente(cita_id: int, usuario_actual: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def cancelar_cita_paciente(
+        cita_id: int,
+        usuario_actual: User = Depends(get_current_user),
+        db: Session = Depends(get_db)
+):
     cita_db = db.query(Appointment).filter(Appointment.id == cita_id).first()
     if not cita_db:
         raise HTTPException(status_code=404, detail="Cita no encontrada.")
@@ -235,10 +341,21 @@ def cancelar_cita_paciente(cita_id: int, usuario_actual: User = Depends(get_curr
         raise HTTPException(status_code=400, detail=error_msg)
 
     cita_cancelada, reembolso = procesar_cancelacion_cita(
-        CitaInmutable(id=cita_db.id, fecha=cita_db.fecha_hora, precio=cita_db.precio, estado=cita_db.estado,
-                     folio_pago=cita_db.folio_pago),
+        CitaInmutable(
+            id=cita_db.id,
+            fecha=cita_db.fecha_hora,
+            precio=cita_db.precio,
+            estado=cita_db.estado,
+            folio_pago=cita_db.folio_pago
+        ),
         momento_solicitud
     )
+
+    if cita_db.estado in ("PAGADA", "PAGADO"):
+        registrar_reembolso_db(db, cita_db, float(reembolso), "PACIENTE")
+    else:
+        reembolso = 0.0
+
     cita_db.estado = cita_cancelada.estado
 
     jornada = db.query(Jornada).filter(
@@ -265,7 +382,11 @@ def consultar_historial(usuario_actual: User = Depends(get_current_user), db: Se
     for cita, medico in resultados:
         reembolso_texto = "N/A"
         if cita.estado == "CANCELADA":
-            reembolso_texto = f"${cita.precio:.2f} (Reembolsado)"
+            registro_reembolso = db.query(Reembolso).filter(Reembolso.cita_id == cita.id).first()
+            if registro_reembolso and float(registro_reembolso.monto_reembolsado) > 0:
+                reembolso_texto = f"${float(registro_reembolso.monto_reembolsado):.2f} ({registro_reembolso.porcentaje}% Reembolsado)"
+            else:
+                reembolso_texto = "$0.00 (Sin reembolso)"
 
         citas_detalladas.append({
             "id": cita.id,

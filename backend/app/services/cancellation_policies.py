@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Tuple, Optional
 import uuid
+from app.models.reembolso import Reembolso
 
 # ==============================================================================
 # PARADIGMA FUNCIONAL: INMUTABILIDAD Y ESTRUCTURAS DE DATOS PURAS
@@ -70,3 +71,18 @@ def generar_folio_pago(cita_id: int, fecha_hora: datetime) -> str:
     prefijo = fecha_hora.strftime("%Y%m%d")
     sufijo_uuid = uuid.uuid4().hex[:6].upper()
     return f"FOL-{prefijo}-{cita_id:04d}-{sufijo_uuid}"
+
+def registrar_reembolso_db(db, cita, monto_reembolsado: float, cancelado_por: str):
+    precio = float(cita.precio or 0)
+    porcentaje = round((monto_reembolsado / precio) * 100) if precio > 0 else 0
+
+    nuevo_reembolso = Reembolso(
+        cita_id=cita.id,
+        paciente_id=cita.paciente_id,
+        folio_pago=cita.folio_pago,
+        monto_original=precio,
+        porcentaje=porcentaje,
+        monto_reembolsado=monto_reembolsado,
+        cancelado_por=cancelado_por
+    )
+    db.add(nuevo_reembolso)

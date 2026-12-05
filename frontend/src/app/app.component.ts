@@ -13,27 +13,53 @@ import { AuthService } from './core/services/auth.service';
 export class AppComponent {
   title = 'hospital-frontend';
 
-  // Variables para el efecto del menú
   isNavbarHidden = false;
   lastScrollTop = 0;
 
   constructor(public authService: AuthService) {}
 
-  // Escucha el evento de scroll de la ventana
   @HostListener('window:scroll', [])
   onWindowScroll() {
     const currentScroll = window.pageYOffset || document.documentElement.scrollTop;
 
-    // Si bajamos el scroll y pasamos de los 60px (altura aprox del header), lo ocultamos
     if (currentScroll > this.lastScrollTop && currentScroll > 60) {
       this.isNavbarHidden = true;
     } else {
-      // Si subimos el scroll, lo mostramos de nuevo
       this.isNavbarHidden = false;
     }
 
-    // Evita valores negativos en navegadores como Safari (efecto rebote)
     this.lastScrollTop = currentScroll <= 0 ? 0 : currentScroll;
+  }
+
+  obtenerRutaInicio(): string {
+    const rol = (this.authService.obtenerRolActual() || '').toLowerCase();
+    if (rol === 'admin' || rol === 'administrador') return '/admin';
+    if (rol === 'medico') return '/doctor/agenda';
+    if (rol === 'recepcionista') return '/receptionist/appointments';
+    if (rol === 'paciente') return '/patient/dashboard';
+    return '/auth/login';
+  }
+
+  obtenerEtiquetaRol(): string {
+    const rol = (this.authService.obtenerRolActual() || '').toLowerCase();
+    if (rol === 'admin' || rol === 'administrador') return 'Administrador';
+    if (rol === 'medico') return 'Médico';
+    if (rol === 'recepcionista') return 'Recepción';
+    if (rol === 'paciente') return 'Paciente';
+    return '';
+  }
+
+  obtenerClaseRol(): string {
+    const rol = (this.authService.obtenerRolActual() || '').toLowerCase();
+    if (rol === 'admin' || rol === 'administrador') return 'role-admin';
+    if (rol === 'medico') return 'role-doctor';
+    if (rol === 'recepcionista') return 'role-reception';
+    return 'role-patient';
+  }
+
+  esAdmin(): boolean {
+    const rol = (this.authService.obtenerRolActual() || '').toLowerCase();
+    return rol === 'admin' || rol === 'administrador';
   }
 
   logout() {

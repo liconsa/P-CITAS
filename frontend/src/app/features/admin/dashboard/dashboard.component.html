@@ -1,13 +1,4 @@
 <div class="admin-container">
-  <!-- Encabezado Principal -->
-  <header class="admin-header">
-    <div class="header-info">
-      <div class="badge-role">🛡️ Modo Administrador</div>
-      <h1>Panel de Control Hospitalario</h1>
-      <p class="subtitle">Gestión centralizada de personal, médicos y postulación de jornadas laborales.</p>
-    </div>
-  </header>
-
   <!-- Tarjetas de Métricas Rápidas -->
   <div class="metrics-grid">
     <div class="metric-card">
@@ -56,13 +47,19 @@
       class="tab-btn"
       [class.active]="pestanaActiva === 'jornadas'"
       (click)="cambiarPestana('jornadas')">
-      📅 Postulación y Horarios de Médicos
+      Postulación y Horarios de Médicos
     </button>
     <button
       class="tab-btn"
       [class.active]="pestanaActiva === 'usuarios'"
       (click)="cambiarPestana('usuarios')">
-      👥 Gestión de Usuarios y Personal
+      Gestión de Usuarios y Personal
+    </button>
+    <button
+      class="tab-btn"
+      [class.active]="pestanaActiva === 'estadisticas'"
+      (click)="cambiarPestana('estadisticas')">
+      Estadísticas y Finanzas
     </button>
   </div>
 
@@ -75,10 +72,10 @@
     <div class="card form-card">
       <div class="card-header">
         <div class="card-title">
-          <span class="icon">✨</span>
+          <span class="icon"></span>
           <div>
             <h2>Crear Nueva Postulación de Jornada Laboral</h2>
-            <p>Habilita nuevos bloques y horarios de atención para los médicos especialistas.</p>
+            <p>Habilita bloques de atención de 1 hora exacta para los médicos especialistas.</p>
           </div>
         </div>
       </div>
@@ -102,16 +99,10 @@
           <small class="hint">Recuerda que los pacientes requieren al menos 48h de anticipación.</small>
         </div>
 
-        <!-- Duración en minutos -->
-        <div class="form-group">
-          <label>Duración por Cita (minutos)</label>
-          <input type="number" formControlName="duracion_minutos" class="input-control" min="15" max="120" step="15" />
-        </div>
-
-        <!-- Selección Interactiva de Horarios -->
+        <!-- Selección Interactiva de Horarios (Slots de 1 Hora Fijos) -->
         <div class="form-group full-width">
           <div class="hours-header">
-            <label>Horarios a Habilitar (Slots de Atención) *</label>
+            <label>Horarios a Habilitar (Slots de 1 Hora) *</label>
             <div class="hours-quick-actions">
               <button type="button" class="btn-link" (click)="seleccionarTodasLasHoras()">Seleccionar Todas</button>
               <button type="button" class="btn-link" (click)="limpiarHoras()">Limpiar</button>
@@ -125,115 +116,152 @@
               class="chip-hour"
               [class.selected]="estaHoraSeleccionada(h)"
               (click)="toggleHora(h)">
-              {{ h }}
+              {{ h }} hrs
               <span class="check" *ngIf="estaHoraSeleccionada(h)">✓</span>
             </button>
           </div>
 
-          <!-- Agregar hora extra personalizada -->
-          <div class="custom-hour-row">
-            <input
-              type="time"
-              [(ngModel)]="horaPersonalizada"
-              [ngModelOptions]="{standalone: true}"
-              class="input-control time-input" />
-            <button type="button" class="btn-secondary" (click)="agregarHoraPersonalizada()">
-              + Agregar Horario Extra
-            </button>
-          </div>
-
           <div class="selected-summary" *ngIf="horasSeleccionadas.length > 0">
-            <strong>{{ horasSeleccionadas.length }}</strong> horario(s) seleccionado(s): {{ horasSeleccionadas.join(', ') }}
+            <strong>{{ horasSeleccionadas.length }}</strong> horario(s) de 1 hora seleccionado(s): {{ horasSeleccionadas.join(', ') }}
           </div>
         </div>
 
         <!-- Botón de Envío -->
         <div class="form-actions full-width">
           <button type="submit" class="btn-primary" [disabled]="jornadaForm.invalid || horasSeleccionadas.length === 0">
-            🚀 Publicar Postulación de Jornada
+            Publicar Postulación de Jornada
           </button>
         </div>
       </form>
     </div>
 
-    <!-- Listado y Filtros de Jornadas -->
+    <!-- Agenda General Agrupada por Tarjetas de Especialistas -->
     <div class="card list-card">
       <div class="card-header flex-between">
         <div>
-          <h2>Jornadas y Horarios en el Sistema</h2>
-          <p>Supervisa todos los horarios aperturados y su estado actual de reserva.</p>
+          <h2>Supervisión de Agendas por Especialista</h2>
+          <p>Consulta los turnos por médico y haz clic en cualquier día activo para administrar sus horarios.</p>
         </div>
-        <button class="btn-secondary" (click)="cargarJornadas()">🔄 Actualizar</button>
+        <button class="btn-secondary" (click)="cargarJornadasAdmin()">Actualizar</button>
       </div>
 
-      <!-- Filtros de búsqueda -->
-      <div class="filter-bar">
-        <div class="filter-group">
-          <label>Filtrar por Médico:</label>
-          <select [(ngModel)]="filtroMedicoId" (change)="cargarJornadas()" class="input-control">
-            <option value="">Todos los médicos</option>
-            <option *ngFor="let m of medicos" [value]="m.id">{{ m.nombre }}</option>
+      <!-- Filtro Superior por Especialidad -->
+      <div class="admin-filters-bar">
+        <div class="form-group">
+          <label>Filtrar por Especialidad:</label>
+          <select [(ngModel)]="filtroEspecialidad" class="input-control">
+            <option value="">-- Todas las especialidades --</option>
+            <option *ngFor="let esp of especialidadesDisponibles" [value]="esp">
+              {{ esp }}
+            </option>
           </select>
         </div>
-        <div class="filter-group">
-          <label>Filtrar por Fecha:</label>
-          <input type="date" [(ngModel)]="filtroFecha" (change)="cargarJornadas()" class="input-control" />
-        </div>
-        <div class="filter-group" *ngIf="filtroMedicoId || filtroFecha">
-          <button class="btn-link" (click)="filtroMedicoId = ''; filtroFecha = ''; cargarJornadas()">Limpiar Filtros</button>
-        </div>
       </div>
 
-      <!-- Tabla de Jornadas -->
-      <div class="table-responsive">
-        <div *ngIf="cargandoJornadas" class="loading-state">
-          <span>⏳ Cargando jornadas...</span>
+      <!-- GRID DE TARJETAS DE MÉDICOS (Paginado de 6 en 6) -->
+      <div class="admin-doctors-grid-container">
+        <div class="table-info-header">
+          <span class="loading-indicator" *ngIf="cargandoJornadas">⏳ Sincronizando agendas...</span>
         </div>
 
-        <table *ngIf="!cargandoJornadas" class="data-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Médico Especialista</th>
-              <th>Fecha y Horario</th>
-              <th>Duración</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let j of jornadas">
-              <td>#{{ j.id }}</td>
-              <td>
-                <strong>{{ j.medico_nombre || 'Médico #' + j.medico_id }}</strong>
-              </td>
-              <td>{{ formatearFechaHora(j.fecha_hora) }}</td>
-              <td>{{ j.duracion_minutos }} min</td>
-              <td>
-                <span class="status-badge" [ngClass]="j.estado.toLowerCase()">
-                  {{ j.estado }}
-                </span>
-              </td>
-              <td>
-                <button
-                  *ngIf="j.estado === 'DISPONIBLE'"
-                  class="btn-danger-sm"
-                  (click)="eliminarJornada(j)"
-                  title="Eliminar este horario">
-                  🗑️ Eliminar
-                </button>
-                <span *ngIf="j.estado !== 'DISPONIBLE'" class="text-muted">
-                  Reservada
-                </span>
-              </td>
-            </tr>
-            <tr *ngIf="jornadas.length === 0">
-              <td colspan="6" class="empty-state">
-                No se encontraron jornadas con los filtros seleccionados.
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="doctors-cards-grid" *ngIf="medicosPaginados.length > 0; else sinMedicos">
+          <div class="doctor-agenda-card" *ngFor="let doc of medicosPaginados">
+
+            <!-- CABECERA CON DATOS DEL MÉDICO -->
+            <div class="doc-card-header">
+              <div class="doc-avatar">👨‍⚕️</div>
+              <div class="doc-info">
+                <h4>Dr(a). {{ doc.nombre }}</h4>
+                <span class="doc-specialty">{{ doc.especialidad || 'Medicina General' }}</span>
+              </div>
+            </div>
+
+            <!-- MINI CALENDARIO INTERACTIVO -->
+            <div class="doc-mini-calendar">
+              <div class="cal-nav">
+                <button type="button" (click)="cambiarMesMedico(doc, -1)">◀</button>
+                <h5>{{ nombresMeses[doc.mesActual.getMonth()] }} {{ doc.mesActual.getFullYear() }}</h5>
+                <button type="button" (click)="cambiarMesMedico(doc, 1)">▶</button>
+              </div>
+
+              <div class="cal-grid weekdays">
+                <div>D</div><div>L</div><div>M</div><div>M</div><div>J</div><div>V</div><div>S</div>
+              </div>
+
+              <div class="cal-grid days">
+                <div *ngFor="let d of doc.diasCalendario"
+                     class="cal-day-box"
+                     [class.empty]="!d"
+                     [class.estado-disponible]="d && d.estado === 'disponible'"
+                     [class.estado-parcial]="d && d.estado === 'parcial'"
+                     [class.estado-lleno]="d && d.estado === 'lleno'"
+                     [class.disabled]="d && d.estado === 'inactivo'"
+                     [class.selected]="doc.diaSeleccionado?.fechaIso === d?.fechaIso"
+                     (click)="seleccionarDiaMedico(doc, d)">
+                  {{ d?.dia }}
+                </div>
+              </div>
+            </div>
+
+            <!-- HORARIOS DEL DÍA SELECCIONADO -->
+            <div class="doc-slots-section" *ngIf="doc.diaSeleccionado">
+              <div class="slots-header">
+                <span>🕒 Turnos del {{ doc.diaSeleccionado.dia }} de {{ nombresMeses[doc.mesActual.getMonth()] }}</span>
+                <button type="button" class="btn-close-slots" (click)="doc.diaSeleccionado = null">✕</button>
+              </div>
+
+              <div class="slots-list" *ngIf="doc.jornadasDelDia.length > 0; else sinTurnosDia">
+                <div class="slot-badge-row" *ngFor="let j of doc.jornadasDelDia">
+                  <span class="slot-time">{{ formatearHora(j.fecha_hora) }}</span>
+                  <span class="slot-status" [class.disponible]="j.estado === 'DISPONIBLE'" [class.ocupado]="j.estado !== 'DISPONIBLE'">
+                    {{ j.estado }}
+                  </span>
+                  <button type="button" class="btn-del-slot" *ngIf="j.estado === 'DISPONIBLE'" (click)="eliminarJornadaAdmin(j.id)" title="Eliminar turno">
+
+                  </button>
+                </div>
+              </div>
+              <ng-template #sinTurnosDia>
+                <p class="no-slots-msg">No hay turnos registrados en este día.</p>
+              </ng-template>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- BARRA DE PAGINACIÓN ESTILO GOOGLE -->
+        <div class="google-pagination" *ngIf="totalPaginas > 1">
+          <button
+            type="button"
+            class="page-btn nav-arrow"
+            [disabled]="paginaActual === 1"
+            (click)="cambiarPagina(paginaActual - 1)">
+            Anterior
+          </button>
+
+          <button
+            type="button"
+            class="page-btn num"
+            *ngFor="let p of paginasArray"
+            [class.active]="p === paginaActual"
+            (click)="cambiarPagina(p)">
+            {{ p }}
+          </button>
+
+          <button
+            type="button"
+            class="page-btn nav-arrow"
+            [disabled]="paginaActual === totalPaginas"
+            (click)="cambiarPagina(paginaActual + 1)">
+            Siguiente
+          </button>
+        </div>
+
+        <ng-template #sinMedicos>
+          <div class="empty-jornadas-state">
+            <p>No se encontraron médicos o jornadas activas con los filtros aplicados.</p>
+          </div>
+        </ng-template>
       </div>
     </div>
   </div>
@@ -247,7 +275,7 @@
     <div class="card form-card">
       <div class="card-header">
         <div class="card-title">
-          <span class="icon">👤</span>
+          <span class="icon"></span>
           <div>
             <h2>Registrar Nuevo Usuario / Personal</h2>
             <p>Crea cuentas para médicos, recepcionistas, administradores o pacientes.</p>
@@ -288,7 +316,7 @@
 
         <div class="form-actions full-width">
           <button type="submit" class="btn-primary" [disabled]="usuarioForm.invalid">
-            ➕ Crear y Activar Usuario
+            Crear y Activar Usuario
           </button>
         </div>
       </form>
@@ -301,7 +329,7 @@
           <h2>Usuarios del Sistema Hospitalario</h2>
           <p>Total de cuentas activas registradas en la base de datos.</p>
         </div>
-        <button class="btn-secondary" (click)="cargarUsuarios()">🔄 Actualizar</button>
+        <button class="btn-secondary" (click)="cargarUsuarios()">Actualizar</button>
       </div>
 
       <!-- Filtros de usuarios -->
@@ -342,31 +370,33 @@
               <td><strong>{{ u.nombre }}</strong></td>
               <td>{{ u.correo }}</td>
               <td>
-                <span class="role-badge" [ngClass]="u.rol.toLowerCase()">
-                  {{ u.rol }}
+                <span class="role-badge" [ngClass]="u.rol">{{ u.rol }}</span>
+              </td>
+              <td>{{ u.especialidad || 'N/A' }}</td>
+              <td>
+                <span class="status-badge" [class.active]="u.activo !== false" [class.inactive]="u.activo === false">
+                  {{ u.activo !== false ? 'Activo' : 'Inactivo' }}
                 </span>
               </td>
-              <td>{{ u.especialidad || '-' }}</td>
               <td>
-                <span class="status-dot active">Activo</span>
-              </td>
-              <td>
-                <button
-                  class="btn-danger-sm"
-                  (click)="eliminarUsuario(u)"
-                  title="Eliminar usuario">
-                  🗑️ Eliminar
+                <button class="btn-danger-sm" (click)="eliminarUsuario(u)" *ngIf="u.rol !== 'administrador'">Eliminar
                 </button>
               </td>
             </tr>
             <tr *ngIf="usuariosFiltrados.length === 0">
-              <td colspan="7" class="empty-state">
-                No se encontraron usuarios coincidentes.
-              </td>
+              <td colspan="7" class="empty-state">No se encontraron usuarios registrados.</td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
+
+  <!-- ===================================================== -->
+  <!-- PESTAÑA 3: ESTADÍSTICAS Y FINANZAS                    -->
+  <!-- ===================================================== -->
+  <div *ngIf="pestanaActiva === 'estadisticas'" class="tab-content">
+    <app-estadisticas></app-estadisticas>
+  </div>
+
 </div>
