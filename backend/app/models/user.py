@@ -8,7 +8,6 @@ class RolUsuario(str, enum.Enum):
     RECEPCIONISTA = "recepcionista"
     MEDICO = "medico"
     PACIENTE = "paciente"
-    CAJERO = "cajero" # Incluido según los requerimientos
 
 class User(Base):
     __tablename__ = "users"

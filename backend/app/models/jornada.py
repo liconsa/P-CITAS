@@ -22,6 +22,6 @@ class PlantillaHorario(Base):
     id = Column(Integer, primary_key=True, index=True)
     medico_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     dia_semana = Column(Integer, nullable=False)  # 0=Lunes, 1=Martes, 2=Miércoles, 3=Jueves, 4=Viernes
-    hora = Column(String(5), nullable=False)      # Ej. "08:00" .. "18:00"
+    hora = Column(String(5), nullable=False)
     duracion_minutos = Column(Integer, default=60, nullable=False)
     activo = Column(Boolean, default=True, nullable=False)
